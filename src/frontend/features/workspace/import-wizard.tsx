@@ -1,0 +1,105 @@
+"use client";
+
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Download, Upload } from "lucide-react";
+import { Button } from "@/frontend/components/ui/button";
+import { confirmImport, downloadImportTemplate, listImports, previewImport, type ImportHistory, type ImportPreview, type ImportResult, type ImportType } from "@/frontend/features/workspace/services/imports";
+
+const importLabels: Record<ImportType, string> = {
+  subcontractors: "Subcontractors",
+  workers: "Workers",
+  requirements: "Requirement templates",
+  staff: "Staff roster",
+};
+
+export function ImportWizard({ organizationId, initialType, onComplete }: { organizationId: string; initialType: ImportType; onComplete: () => void }) {
+  const [type, setType] = useState<ImportType>(initialType);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const [history, setHistory] = useState<ImportHistory[]>([]);
+
+  useEffect(() => {
+    listImports(organizationId)
+      .then((payload) => setHistory(payload.imports))
+      .catch(() => undefined);
+  }, [organizationId, result]);
+
+  async function prepare(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!file) { setNotice("Choose a CSV or XLSX file to continue."); return; }
+    setBusy(true); setNotice(""); setPreview(null); setResult(null);
+    try {
+      const payload = await previewImport(organizationId, type, file);
+      setPreview(payload.preview);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Import preview could not be prepared. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirm() {
+    if (!preview || preview.status !== "ready") return;
+    setBusy(true); setNotice("");
+    try {
+      const payload = await confirmImport(organizationId, preview.id);
+      setResult(payload.result);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Import could not be confirmed. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function download(format: "csv" | "xlsx") {
+    setNotice("");
+    try {
+      const url = URL.createObjectURL(await downloadImportTemplate(organizationId, type, format));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `ecompee-${type}-template.${format}`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Template could not be downloaded. Try again.");
+    }
+  }
+
+  const previewLabel = (row: Record<string, unknown>) => {
+    if (type === "subcontractors") return `${row.company_name ?? row.name ?? "Company"} · ${row.trade ?? ""}`;
+    if (type === "workers") return `${row.worker_name ?? row.name ?? "Worker"} · ${row.subcontractor_name ?? ""}`;
+    if (type === "requirements") return `${row.trade ?? ""} · ${row.document_name ?? row.name ?? "Requirement"}`;
+    return `${row.full_name ?? row.name ?? "Staff member"} · ${row.email ?? ""}`;
+  };
+
+  const field = (label: string, control: ReactNode) => <label className="block space-y-2 text-label">{label}{control}</label>;
+
+  return <div className="dialog-form">
+    {result ? <div className="rounded-xl border border-green-900 bg-green-950/25 p-4" role="status"><h3 className="font-semibold text-[var(--accent)]">Import completed</h3><p className="mt-2 text-body-small">{result.imported} imported · {result.skipped} duplicates skipped{result.failed?.length ? ` · ${result.failed.length} invitation(s) failed` : ""}.</p>{result.failed?.map((item) => <p key={item.row} className="mt-2 text-metadata text-amber-400">Row {item.row}: {item.reason}</p>)}<div className="mt-4"><Button type="button" variant="secondary" onClick={onComplete}>Close and refresh</Button></div></div> : <>
+      {field("Import template", <select value={type} onChange={(event) => { setType(event.target.value as ImportType); setPreview(null); setFile(null); }} disabled={busy} className="mt-2 h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-body-small">
+          {Object.entries(importLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>)}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="secondary" onClick={() => void download("xlsx")}><Download size={14}/> Download XLSX template</Button>
+        <Button type="button" variant="secondary" onClick={() => void download("csv")}><Download size={14}/> Download CSV template</Button>
+      </div>
+      <form onSubmit={prepare} className="space-y-4">
+        {field("Completed template file", <input type="file" accept=".csv,.xlsx" onChange={(event) => { setFile(event.target.files?.[0] ?? null); setPreview(null); }} disabled={busy} className="mt-2 block w-full text-body-small file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--surface-raised)] file:px-3 file:py-2" />)}
+        <p className="text-metadata text-[var(--muted)]">Up to 10 MiB and 5,000 rows. ECOMPEE CSV/XLSX templates only. Duplicates are skipped; validation errors block the import.</p>
+        <div className="dialog-actions"><Button type="submit" disabled={!file || busy}><Upload size={14}/> {busy ? "Preparing preview…" : "Preview import"}</Button></div>
+      </form>
+      {preview && <section className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4" aria-live="polite">
+        <div><h3 className="font-semibold">Preview · {preview.filename}</h3><p className="mt-1 text-body-small text-[var(--muted)]">{preview.rowCount} rows · {preview.validRows} ready · {preview.duplicateRows.length} duplicates skipped · {preview.errorRows.length} errors</p></div>
+        {preview.previewRows.length > 0 && <ul className="max-h-36 space-y-1 overflow-y-auto text-metadata text-[var(--muted)]">{preview.previewRows.map((row, index) => <li key={`${String(row.rowNumber ?? index)}-${index}`}>Row {String(row.rowNumber ?? index + 2)} · {previewLabel(row)}</li>)}</ul>}
+        {preview.duplicateRows.map((item) => <p key={item.row} className="text-metadata text-amber-400">Row {item.row}: {item.reason}</p>)}
+        {preview.errorRows.map((item) => <p key={item.row} className="text-metadata text-red-400">Row {item.row}: {item.message}</p>)}
+        <div className="dialog-actions"><Button type="button" onClick={() => void confirm()} disabled={preview.status !== "ready" || busy || preview.validRows === 0}>{busy ? "Importing…" : `Confirm ${preview.validRows} rows`}</Button></div>
+      </section>}
+    </>}
+    {history.length > 0 && <section className="border-t border-[var(--border)] pt-4"><h3 className="text-card-title font-semibold">Recent imports</h3><div className="mt-2 space-y-2">{history.slice(0, 5).map((item) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-metadata"><span>{importLabels[item.type]} · {item.filename}<small className="mt-1 block text-[var(--muted)]">{item.rowCount} rows{item.result ? ` · ${item.result.imported ?? 0} imported · ${item.result.skipped ?? 0} skipped` : ""}</small></span><span className={item.status === "completed" ? "text-[var(--accent)]" : item.status === "blocked" ? "text-red-400" : "text-amber-400"}>{item.status}</span></div>)}</div></section>}
+    {notice && <p role="alert" className="text-body-small text-amber-400">{notice}</p>}
+  </div>;
+}
