@@ -12,7 +12,11 @@ export function InviteStaffForm({ organizationId }: { organizationId: string }) 
     setMessage("");
     setBusy(true);
     try {
-      const result = await inviteTeamMember(organizationId, email, role as "contractor_admin" | "contractor_reviewer");
+      const result = await inviteTeamMember(
+        organizationId,
+        email,
+        role as "contractor_admin" | "contractor_reviewer",
+      );
       setMessage(result.message);
       setEmail("");
     } catch (error) {
@@ -24,7 +28,7 @@ export function InviteStaffForm({ organizationId }: { organizationId: string }) 
   return (
     <form onSubmit={submit} className="mt-6 grid gap-3 text-left">
       <h2 className="text-subheading font-semibold">Invite staff</h2>
-      <label className="grid gap-1 text-body">
+      <label className="text-body grid gap-1">
         Email
         <input
           required
@@ -34,7 +38,7 @@ export function InviteStaffForm({ organizationId }: { organizationId: string }) 
           className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3"
         />
       </label>
-      <label className="grid gap-1 text-body">
+      <label className="text-body grid gap-1">
         Role
         <select
           value={role}
@@ -47,7 +51,7 @@ export function InviteStaffForm({ organizationId }: { organizationId: string }) 
       </label>
       <button
         disabled={busy}
-        className="rounded-lg bg-[var(--accent)] px-4 py-2 text-button text-[#061626] disabled:opacity-60"
+        className="text-button rounded-lg bg-[var(--accent)] px-4 py-2 text-[#061626] disabled:opacity-60"
       >
         {busy ? "Sending…" : "Send invitation"}
       </button>

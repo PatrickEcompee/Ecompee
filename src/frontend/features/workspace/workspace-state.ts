@@ -1,14 +1,4 @@
-export type DocumentStatus =
-  | "Missing"
-  | "Requested"
-  | "Awaiting Review"
-  | "Accepted"
-  | "Rejected"
-  | "Expiring"
-  | "Expired"
-  | "Not Applicable";
-
-export type MockSubcontractor = {
+export type WorkspaceSubcontractor = {
   id: string;
   name: string;
   trade: string;
@@ -17,11 +7,11 @@ export type MockSubcontractor = {
   phone?: string;
   address?: string;
   notes?: string;
-  status: "Active" | "On Track" | "Action Needed" | "Review" | "Archived";
+  status: "Active" | "Archived";
   workers: number;
 };
 
-export type MockWorker = {
+export type WorkspaceWorker = {
   id: string;
   name: string;
   trade: string;
@@ -31,94 +21,41 @@ export type MockWorker = {
   status: "Active" | "Archived";
 };
 
-export type MockDocument = {
-  id: string;
-  name: string;
-  owner: string;
-  ownerType: "Company" | "Worker";
-  type: string;
-  uploaded: string;
-  expiry: string;
-  status: DocumentStatus;
-  filename: string;
-  reason?: string;
+export type WorkspaceState = {
+  subcontractors: WorkspaceSubcontractor[];
+  workers: WorkspaceWorker[];
 };
 
-export type MockTeamMember = {
-  id: string;
-  name: string;
-  email: string;
-  role: "Admin" | "Reviewer" | "Staff";
-  status: "Active" | "Invited";
-};
-export type MockOrganization = {
-  id: string;
-  name: string;
-  admin: string;
-  plan: string;
-  users: number;
-  status: "Active" | "Trial" | "Past due";
-};
-
-export type MockWorkspaceState = {
-  subcontractors: MockSubcontractor[];
-  workers: MockWorker[];
-  documents: MockDocument[];
-  team: MockTeamMember[];
-  organizations: MockOrganization[];
-  activities: { id: string; label: string; detail: string; date: string }[];
-  notices: { id: string; label: string; detail: string; read: boolean }[];
-};
-
-export const initialMockWorkspace: MockWorkspaceState = {
+export const initialWorkspaceState: WorkspaceState = {
   subcontractors: [],
   workers: [],
-  documents: [],
-  team: [],
-  organizations: [],
-  activities: [],
-  notices: [],
 };
 
 export type WorkspaceAction =
-  | { type: "load-subcontractors"; records: MockSubcontractor[] }
-  | { type: "load-workers"; records: MockWorker[] }
-  | { type: "add-subcontractor"; record: MockSubcontractor }
-  | { type: "update-subcontractor"; id: string; record: Omit<MockSubcontractor, "id" | "workers" | "status"> }
+  | { type: "load-subcontractors"; records: WorkspaceSubcontractor[] }
+  | { type: "load-workers"; records: WorkspaceWorker[] }
+  | { type: "add-subcontractor"; record: WorkspaceSubcontractor }
+  | {
+      type: "update-subcontractor";
+      id: string;
+      record: Omit<WorkspaceSubcontractor, "id" | "workers" | "status">;
+    }
   | { type: "archive-subcontractor"; id: string }
-  | { type: "add-worker"; record: MockWorker }
-  | { type: "archive-worker"; id: string }
-  | { type: "add-team-member"; record: MockTeamMember }
-  | { type: "decide-document"; id: string; status: "Accepted" | "Rejected"; reason?: string }
-  | { type: "mark-notice-read"; id: string };
+  | { type: "add-worker"; record: WorkspaceWorker }
+  | { type: "update-worker"; id: string; record: WorkspaceWorker }
+  | { type: "archive-worker"; id: string };
 
-function addActivity(
-  state: MockWorkspaceState,
-  label: string,
-  detail: string,
-): MockWorkspaceState["activities"] {
-  return [{ id: `act-${Date.now()}`, label, detail, date: "Just now" }, ...state.activities];
-}
-
-export function mockWorkspaceReducer(
-  state: MockWorkspaceState,
-  action: WorkspaceAction,
-): MockWorkspaceState {
+export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
   switch (action.type) {
     case "load-subcontractors":
       return { ...state, subcontractors: action.records };
     case "load-workers":
       return { ...state, workers: action.records };
     case "add-subcontractor":
-      return {
-        ...state,
-        subcontractors: [action.record, ...state.subcontractors],
-        activities: addActivity(state, "Subcontractor added", action.record.name),
-      };
+      return { ...state, subcontractors: [action.record, ...state.subcontractors] };
     case "update-subcontractor": {
       const current = state.subcontractors.find((item) => item.id === action.id);
       if (!current) return state;
-
       return {
         ...state,
         subcontractors: state.subcontractors.map((item) =>
@@ -127,24 +64,16 @@ export function mockWorkspaceReducer(
         workers: state.workers.map((worker) =>
           worker.companyId === action.id ? { ...worker, company: action.record.name } : worker,
         ),
-        documents: state.documents.map((document) =>
-          document.ownerType === "Company" && document.owner === current.name
-            ? { ...document, owner: action.record.name }
-            : document,
-        ),
-        activities: addActivity(state, "Subcontractor updated", action.record.name),
       };
     }
     case "archive-subcontractor":
       return {
         ...state,
         subcontractors: state.subcontractors.map((item) =>
-          item.id === action.id ? { ...item, status: "Archived" } : item,
+          item.id === action.id ? { ...item, status: "Archived", workers: 0 } : item,
         ),
-        activities: addActivity(
-          state,
-          "Subcontractor archived",
-          state.subcontractors.find((item) => item.id === action.id)?.name ?? "Subcontractor",
+        workers: state.workers.map((worker) =>
+          worker.companyId === action.id ? { ...worker, status: "Archived" } : worker,
         ),
       };
     case "add-worker":
@@ -156,62 +85,38 @@ export function mockWorkspaceReducer(
             ? { ...company, workers: company.workers + 1 }
             : company,
         ),
-        activities: addActivity(state, "Worker added", action.record.name),
       };
+    case "update-worker": {
+      const current = state.workers.find((item) => item.id === action.id);
+      if (!current) return state;
+      const subcontractors =
+        current.companyId === action.record.companyId
+          ? state.subcontractors
+          : state.subcontractors.map((company) => {
+              if (company.id === current.companyId && current.status === "Active")
+                return { ...company, workers: Math.max(0, company.workers - 1) };
+              if (company.id === action.record.companyId && action.record.status === "Active")
+                return { ...company, workers: company.workers + 1 };
+              return company;
+            });
+      return {
+        ...state,
+        subcontractors,
+        workers: state.workers.map((item) => (item.id === action.id ? action.record : item)),
+      };
+    }
     case "archive-worker":
       return {
         ...state,
         workers: state.workers.map((item) =>
           item.id === action.id ? { ...item, status: "Archived" } : item,
         ),
-        activities: addActivity(
-          state,
-          "Worker archived",
-          state.workers.find((item) => item.id === action.id)?.name ?? "Worker",
-        ),
-      };
-    case "add-team-member":
-      return {
-        ...state,
-        team: [action.record, ...state.team],
-        activities: addActivity(state, "Team member invited", action.record.email),
-      };
-    case "decide-document": {
-      const document = state.documents.find((item) => item.id === action.id);
-      if (!document) return state;
-      const label = action.status === "Accepted" ? "Document accepted" : "Replacement requested";
-      const notices = [
-        {
-          id: `notice-${Date.now()}`,
-          label,
-          detail: `${document.owner} · ${document.type}`,
-          read: false,
-        },
-        ...state.notices,
-      ];
-      return {
-        ...state,
-        documents: state.documents.map((item) =>
-          item.id === action.id ? { ...item, status: action.status, reason: action.reason } : item,
-        ),
-        notices,
-        activities: addActivity(state, label, `${document.owner} · ${document.type}`),
-      };
-    }
-    case "mark-notice-read":
-      return {
-        ...state,
-        notices: state.notices.map((notice) =>
-          notice.id === action.id ? { ...notice, read: true } : notice,
-        ),
+        subcontractors: state.subcontractors.map((company) => {
+          const worker = state.workers.find((item) => item.id === action.id);
+          return worker?.companyId === company.id && worker.status === "Active"
+            ? { ...company, workers: Math.max(0, company.workers - 1) }
+            : company;
+        }),
       };
   }
-}
-
-export function documentTone(status: DocumentStatus): "neutral" | "success" | "warning" | "danger" {
-  if (status === "Accepted") return "success";
-  if (status === "Awaiting Review" || status === "Expiring" || status === "Requested")
-    return "warning";
-  if (status === "Rejected" || status === "Expired" || status === "Missing") return "danger";
-  return "neutral";
 }

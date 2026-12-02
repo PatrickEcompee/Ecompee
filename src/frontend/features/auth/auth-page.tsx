@@ -2,7 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ClipboardEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { toast } from "sonner";
@@ -56,7 +63,7 @@ function Field({
         ? UserRound
         : Mail;
   return (
-    <label htmlFor={name} className="block text-body text-[var(--foreground)]">
+    <label htmlFor={name} className="text-body block text-[var(--foreground)]">
       <span>{label}</span>
       <span className="relative mt-2 block">
         <Icon
@@ -92,12 +99,108 @@ function Field({
         <small
           id={`${name}-error`}
           role="alert"
-          className="mt-1 block text-body-small text-[var(--danger)]"
+          className="text-body-small mt-1 block text-[var(--danger)]"
         >
           {error}
         </small>
       )}
     </label>
+  );
+}
+
+function VerificationCodeInput({
+  digits,
+  onChange,
+  error,
+}: {
+  digits: string[];
+  onChange: (digits: string[]) => void;
+  error?: string;
+}) {
+  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  function insertDigits(startIndex: number, value: string) {
+    const entered = value.replace(/\D/g, "").slice(0, 6 - startIndex);
+    if (!entered) return;
+
+    const next = [...digits];
+    for (let index = 0; index < entered.length; index += 1) {
+      next[startIndex + index] = entered[index];
+    }
+    onChange(next);
+    inputRefs.current[Math.min(startIndex + entered.length, 5)]?.focus();
+  }
+
+  function handleChange(index: number, value: string) {
+    const entered = value.replace(/\D/g, "");
+    if (!entered) {
+      if (value === "") {
+        const next = [...digits];
+        next[index] = "";
+        onChange(next);
+      }
+      return;
+    }
+    insertDigits(index, entered);
+  }
+
+  function handleKeyDown(index: number, event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "ArrowLeft" && index > 0) {
+      event.preventDefault();
+      inputRefs.current[index - 1]?.focus();
+    } else if (event.key === "ArrowRight" && index < 5) {
+      event.preventDefault();
+      inputRefs.current[index + 1]?.focus();
+    } else if (event.key === "Backspace" && !digits[index] && index > 0) {
+      event.preventDefault();
+      const next = [...digits];
+      next[index - 1] = "";
+      onChange(next);
+      inputRefs.current[index - 1]?.focus();
+    }
+  }
+
+  function handlePaste(index: number, event: ClipboardEvent<HTMLInputElement>) {
+    const pasted = event.clipboardData.getData("text").replace(/\D/g, "");
+    if (!pasted) return;
+    event.preventDefault();
+    insertDigits(index, pasted);
+  }
+
+  return (
+    <fieldset className="text-center">
+      <legend className="sr-only">Six-digit verification code</legend>
+      <div
+        className={`mx-auto mt-5 grid h-10 w-[216px] grid-cols-6 overflow-hidden rounded-xl border bg-[var(--surface)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)] ${error ? "border-[var(--danger)]" : "border-[var(--border)]"}`}
+      >
+        {digits.map((digit, index) => (
+          <span
+            key={index}
+            className={`flex min-w-0 ${index < 5 ? "border-r border-[var(--border)]" : ""}`}
+          >
+            <input
+              ref={(element) => {
+                inputRefs.current[index] = element;
+              }}
+              type="text"
+              name={index === 0 ? "code" : undefined}
+              inputMode="numeric"
+              autoComplete={index === 0 ? "one-time-code" : "off"}
+              maxLength={index === 0 ? 6 : 1}
+              value={digit}
+              onFocus={(event) => event.currentTarget.select()}
+              onChange={(event) => handleChange(index, event.currentTarget.value)}
+              onKeyDown={(event) => handleKeyDown(index, event)}
+              onPaste={(event) => handlePaste(index, event)}
+              aria-label={`Verification digit ${index + 1} of 6`}
+              aria-invalid={!!error}
+              aria-describedby={error ? "code-error" : undefined}
+              className="text-card-title h-full w-full min-w-0 border-0 bg-transparent px-0 text-center text-[var(--foreground)] outline-none focus-visible:ring-0 focus-visible:outline-none"
+            />
+          </span>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -109,8 +212,8 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
     email: "",
     password: "",
     confirm: "",
-    code: "",
   });
+  const [codeDigits, setCodeDigits] = useState<string[]>(() => Array(6).fill(""));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -153,7 +256,14 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
     setNotice("");
     setResending(true);
     try {
-      const { ok, status, payload: data } = await postAuth<{ data?: { message?: string }; error?: { message?: string; retryAfterSeconds?: number } }>("resend-verification");
+      const {
+        ok,
+        status,
+        payload: data,
+      } = await postAuth<{
+        data?: { message?: string };
+        error?: { message?: string; retryAfterSeconds?: number };
+      }>("resend-verification");
       if (!ok) {
         if (status === 429 && typeof data?.error?.retryAfterSeconds === "number") {
           const now = Date.now();
@@ -163,7 +273,7 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
         showError(data?.error?.message ?? "Could not send a new code. Please try again.");
         return;
       }
-      setValues((current) => ({ ...current, code: "" }));
+      setCodeDigits(Array(6).fill(""));
       const now = Date.now();
       setTimeNow(now);
       setResendWaitUntil(now + 60_000);
@@ -190,7 +300,7 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
       nextErrors.company = "Enter your company name.";
     if (["signup", "reset"].includes(screen) && values.confirm !== values.password)
       nextErrors.confirm = "The passwords do not match.";
-    if (screen === "verify" && !/^\d{6}$/.test(values.code))
+    if (screen === "verify" && !codeDigits.every((digit) => /^\d$/.test(digit)))
       nextErrors.code = "Enter the six-digit code.";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
@@ -217,19 +327,25 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
                 password: values.password,
               }
             : screen === "verify"
-              ? { code: values.code }
+              ? { code: codeDigits.join("") }
               : screen === "forgot"
                 ? { email: values.email }
                 : {
                     token: new URLSearchParams(window.location.search).get("token"),
                     password: values.password,
                   };
-        const { ok, payload: data } = await postAuth<{ data?: { message?: string }; error?: { message?: string } }>(endpoint, body);
+        const { ok, payload: data } = await postAuth<{
+          data?: { message?: string };
+          error?: { message?: string };
+        }>(endpoint, body);
         if (!ok) {
-          showError(data?.error?.message ?? "The request could not be completed. Please try again.");
+          showError(
+            data?.error?.message ?? "The request could not be completed. Please try again.",
+          );
           return;
         }
-        setValues((current) => ({ ...current, password: "", confirm: "", code: "" }));
+        setValues((current) => ({ ...current, password: "", confirm: "" }));
+        setCodeDigits(Array(6).fill(""));
         if (screen === "signup") {
           sessionStorage.setItem("ecompee-verification-email-sent", "1");
           router.push("/verify");
@@ -279,14 +395,23 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
         return;
       }
       if (result?.error === "CredentialsSignin") {
-        const { ok, status, payload: data } = await postAuth<{ error?: { message?: string } }>("resume-registration", { email: values.email, password: values.password });
+        const {
+          ok,
+          status,
+          payload: data,
+        } = await postAuth<{ error?: { message?: string } }>("resume-registration", {
+          email: values.email,
+          password: values.password,
+        });
         if (ok) {
           sessionStorage.setItem("ecompee-verification-email-sent", "1");
           router.push("/verify");
           return;
         }
         if (status === 429 || status >= 500) {
-          showError(data?.error?.message ?? "Sign-in is temporarily unavailable. Please try again later.");
+          showError(
+            data?.error?.message ?? "Sign-in is temporarily unavailable. Please try again later.",
+          );
           return;
         }
       }
@@ -317,29 +442,29 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
         </Link>
         {!isLogin && (
           <div className="mb-6 text-center">
-            <h1 className="font-[family-name:var(--font-display)] text-page-title font-semibold tracking-[-0.04em]">
+            <h1 className="text-page-title font-[family-name:var(--font-display)] font-semibold tracking-[-0.04em]">
               {title}
             </h1>
-            <p className="mt-2 text-body-small text-[var(--muted)]">{subtitle}</p>
+            <p className="text-body-small mt-2 text-[var(--muted)]">{subtitle}</p>
           </div>
         )}
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7">
           {isLogin && (
             <div className="mb-7 text-center">
-              <h1 className="font-[family-name:var(--font-display)] text-page-title font-semibold tracking-[-0.04em]">
+              <h1 className="text-page-title font-[family-name:var(--font-display)] font-semibold tracking-[-0.04em]">
                 {title}
               </h1>
-              <p className="mt-2 text-body-small text-[var(--muted)]">{subtitle}</p>
+              <p className="text-body-small mt-2 text-[var(--muted)]">{subtitle}</p>
             </div>
           )}
           {screen === "sent" ? (
             <>
-              <p className="py-5 text-center text-body text-[var(--muted)]">
+              <p className="text-body py-5 text-center text-[var(--muted)]">
                 If an account exists, a reset link may have been sent. Please check your inbox.
               </p>
               <Link
                 href="/login"
-                className="flex items-center justify-center gap-2 text-body-small text-[var(--accent)]"
+                className="text-body-small flex items-center justify-center gap-2 text-[var(--accent)]"
               >
                 <ArrowLeft size={14} /> Back to log in
               </Link>
@@ -383,7 +508,7 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
                     {isLogin && (
                       <Link
                         href="/forgot-password"
-                        className="absolute top-0 right-0 text-body-small text-[var(--accent)]"
+                        className="text-body-small absolute top-0 right-0 text-[var(--accent)]"
                       >
                         Forgot password?
                       </Link>
@@ -412,28 +537,22 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
                 />
               )}
               {screen === "verify" && (
-                <label className="block text-center text-body">
-                  <span className="sr-only">Verification code</span>
-                  <Input
-                    className="mx-auto mt-5 h-10 w-[216px] border-[var(--border)] bg-[var(--surface)] text-center text-card-title tracking-[1em]"
-                    style={{ backgroundImage: "repeating-linear-gradient(to right, transparent 0, transparent 35px, var(--border) 35px, var(--border) 36px)" }}
-                    name="code"
-                    value={values.code}
-                    onChange={(event) =>
-                      update("code", event.target.value.replace(/\D/g, "").slice(0, 6))
-                    }
-                    inputMode="numeric"
-                    maxLength={6}
-                    autoComplete="one-time-code"
-                    aria-invalid={!!errors.code}
-                    aria-describedby={errors.code ? "code-error" : undefined}
+                <div>
+                  <VerificationCodeInput
+                    digits={codeDigits}
+                    onChange={setCodeDigits}
+                    error={errors.code}
                   />
                   {errors.code && (
-                    <small id="code-error" role="alert" className="text-[var(--danger)]">
+                    <small
+                      id="code-error"
+                      role="alert"
+                      className="text-body-small mt-1 block text-center text-[var(--danger)]"
+                    >
                       {errors.code}
                     </small>
                   )}
-                </label>
+                </div>
               )}
               {notice && (
                 <p role="status" className="text-body-small leading-5 text-[var(--muted)]">
@@ -443,10 +562,18 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
               <button
                 type="submit"
                 disabled={busy || resending}
-                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-button text-[#061626] disabled:opacity-60"
+                className="text-button flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-[#061626] disabled:opacity-60"
               >
                 {busy
-                  ? screen === "signup" ? "Creating account…" : screen === "verify" ? "Verifying…" : isLogin ? "Signing in…" : screen === "forgot" ? "Sending…" : "Resetting password…"
+                  ? screen === "signup"
+                    ? "Creating account…"
+                    : screen === "verify"
+                      ? "Verifying…"
+                      : isLogin
+                        ? "Signing in…"
+                        : screen === "forgot"
+                          ? "Sending…"
+                          : "Resetting password…"
                   : isLogin
                     ? "Sign in"
                     : screen === "signup"
@@ -459,21 +586,30 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
                 {isLogin && <ArrowRight size={15} />}
               </button>
               {screen === "verify" && (
-                <p className="text-center text-body-small text-[var(--muted)]">
+                <p className="text-body-small text-center text-[var(--muted)]">
                   Didn’t receive the code?{" "}
-                  <button type="button" disabled={resending || busy || resendWait > 0} onClick={resendCode} className="text-[var(--accent)] disabled:opacity-60">
-                    {resending ? "Sending…" : resendWait > 0 ? `Resend in ${resendWait}s` : "Resend code"}
+                  <button
+                    type="button"
+                    disabled={resending || busy || resendWait > 0}
+                    onClick={resendCode}
+                    className="text-[var(--accent)] disabled:opacity-60"
+                  >
+                    {resending
+                      ? "Sending…"
+                      : resendWait > 0
+                        ? `Resend in ${resendWait}s`
+                        : "Resend code"}
                   </button>
                 </p>
               )}
-              <p className="text-center text-body-small leading-5 text-[var(--muted)]">
+              <p className="text-body-small text-center leading-5 text-[var(--muted)]">
                 {isLogin
                   ? "Sign in with your email and password."
                   : screen === "signup" || screen === "verify"
                     ? "A verification code expires after 15 minutes."
                     : "For your security, reset links expire after 30 minutes."}
               </p>
-              <div className="text-center text-body-small text-[var(--muted)]">
+              <div className="text-body-small text-center text-[var(--muted)]">
                 {isLogin ? (
                   <>
                     Don’t have an account?{" "}
@@ -498,13 +634,6 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
                 )}
               </div>
             </form>
-          )}
-          {!isLogin && (
-            <div className="mt-7 text-center">
-              <Link href="/" className="text-metadata text-[var(--muted)]">
-                Back to ECOMPEE
-              </Link>
-            </div>
           )}
         </div>
       </section>

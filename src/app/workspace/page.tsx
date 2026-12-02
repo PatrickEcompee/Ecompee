@@ -45,7 +45,7 @@ export default async function WorkspaceEntryPage({
           <div className="auth-success">
             <h1 id="workspace-title">No active workspace</h1>
             <p>Your account does not currently have an active organization membership.</p>
-            <p className="auth-preview-note">Contact your ECOMPEE administrator for access.</p>
+            <p className="auth-access-note">Contact your ECOMPEE administrator for access.</p>
           </div>
         ) : (
           <div className="auth-success">

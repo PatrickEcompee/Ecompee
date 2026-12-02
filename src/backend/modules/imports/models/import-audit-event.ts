@@ -8,7 +8,11 @@ const importAuditEventSchema = new Schema(
     actorId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     importJobId: { type: Schema.Types.ObjectId, ref: "ImportJob", required: true },
     action: { type: String, enum: ["previewed", "confirmed"], required: true },
-    type: { type: String, enum: ["subcontractors", "workers", "requirements", "staff"], required: true },
+    type: {
+      type: String,
+      enum: ["subcontractors", "workers", "requirements", "staff"],
+      required: true,
+    },
     summary: { type: Schema.Types.Mixed, required: true },
   },
   { timestamps: { createdAt: true, updatedAt: false }, versionKey: false },

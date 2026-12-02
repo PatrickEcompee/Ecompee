@@ -4,6 +4,7 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 import { Types } from "mongoose";
 import { connectDatabase } from "@/backend/database/mongoose";
 import { sendTransactionalEmail } from "@/backend/integrations/email/mailer";
+import { createVerificationEmailTemplate } from "@/backend/integrations/email/transactional-templates";
 import { Organization } from "@/backend/modules/organizations/models/organization";
 import { OrganizationMembership } from "@/backend/modules/organizations/models/membership";
 import { PendingRegistration } from "@/backend/modules/users/models/pending-registration";
@@ -33,7 +34,13 @@ export class VerificationEmailError extends Error {
 
 export class RegistrationProvisioningError extends Error {
   constructor(
-    public readonly reason: "missing_identifiers" | "user_not_found" | "user_write" | "organization_write" | "membership_write" | "finalize_write",
+    public readonly reason:
+      | "missing_identifiers"
+      | "user_not_found"
+      | "user_write"
+      | "organization_write"
+      | "membership_write"
+      | "finalize_write",
     options?: ErrorOptions,
   ) {
     super("Registration provisioning failed.");
@@ -64,10 +71,11 @@ function requireEmailConfiguration() {
 }
 async function deliverCode(email: string, code: string) {
   try {
+    const emailContent = createVerificationEmailTemplate(code);
     await sendTransactionalEmail({
       to: email,
       subject: "Verify your ECOMPEE email",
-      text: `Your ECOMPEE verification code is ${code}. It expires in 15 minutes. If you did not request this, ignore this email.`,
+      ...emailContent,
     });
   } catch {
     throw new VerificationEmailError();

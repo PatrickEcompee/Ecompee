@@ -10,5 +10,10 @@ export default async function Page({ params }: { params: Promise<{ organizationI
     if (access.reason === "unauthenticated") redirect(pageRoutes.login);
     notFound();
   }
-  return <ChecklistOverview editable={access.role === "contractor_admin"} organizationId={access.organizationId} />;
+  return (
+    <ChecklistOverview
+      editable={access.role === "contractor_admin"}
+      organizationId={access.organizationId}
+    />
+  );
 }

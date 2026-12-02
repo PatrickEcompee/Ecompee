@@ -75,12 +75,12 @@ Construction evidence on a live site: the high-visibility vest supplies the elec
 ### Product context and register
 
 - **Audience and primary job:** Irish contractors and reviewers collecting, checking and tracking subcontractor and worker evidence.
-- **Target market:** Irish construction MVP; sample content is mock data only.
+- **Target market:** Irish construction MVP; show live records only when connected to their service.
 - **Locales:** English (Ireland), with EUR formatting and Europe/Dublin dates where dates are displayed.
 - **Usage scene:** Frequent desktop administration with tablet and phone access on construction sites.
-- **Register:** Hybrid. Public routes use the photographic brand presentation; preview workspace routes prioritize dense, scannable operations.
+- **Register:** Hybrid. Public routes use the photographic brand presentation; authenticated workspace routes prioritize dense, scannable operations.
 - **Memorable signature:** A restrained electric-green decision accent against deep navy.
-- **Restraint:** No decorative gradients, unrelated accent colours or dashboard metrics not calculated from the shared mock records.
+- **Restraint:** No decorative gradients, unrelated accent colours or dashboard metrics without a connected source.
 - **Anti-references:** Generic white SaaS dashboards, neon-on-black decoration, and fake product activity presented as live customer data.
 - **Token ownership:** Existing Tailwind v4 CSS variables in `src/app/globals.css` are canonical; this file documents the approved values. CSS variables feed `@theme inline` and shared primitives.
 
@@ -102,7 +102,7 @@ Use tonal surfaces and thin navy-blue borders for hierarchy; reserve blur for th
 
 ## Components
 
-Primary buttons use electric green with navy text. Secondary actions use a raised surface and border. Focus uses a visible green ring. Forms show inline errors, preserve values, and use associated labels. Dialogs are app-owned Radix dialogs. Status badges always show text as well as colour. Tables use clear row boundaries and support responsive overflow. Recharts is deferred unless the dependency is available; charts must remain derived from the same mock records as their tables.
+Primary buttons use electric green with navy text. Secondary actions use a raised surface and border. Focus uses a visible green ring. Forms show inline errors, preserve values, and use associated labels. Dialogs are app-owned Radix dialogs. Status badges always show text as well as colour. Tables use clear row boundaries and support responsive overflow. Recharts is deferred unless the dependency is available; charts must use the same connected records as their tables.
 
 ## Iconography and motion
 

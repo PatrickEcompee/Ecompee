@@ -1,6 +1,6 @@
 # Current Architecture
 
-This describes the implementation after the structure cleanup. The code remains a Next.js modular monolith; connected workflows and preview or unavailable screens are called out separately.
+This describes the current Next.js modular monolith; connected workflows and unavailable screens are called out separately.
 
 ## Project structure
 
@@ -8,7 +8,7 @@ The stack is Next.js 16 App Router and Route Handlers, React 19, TypeScript, Tai
 
 ```text
 src/app/        URL pages, layouts, and HTTP Route Handlers
-src/frontend/   UI features, shared components, API client, services, and isolated preview state
+src/frontend/   UI features, shared components, API client, services, and workspace state
 src/backend/    Auth/security, database, domain modules, and provider integrations
 src/shared/     Browser-safe route builders, constants, types, validation, and utilities
 src/config/     Validated public and server environment access
@@ -17,19 +17,19 @@ tests/          Vitest and Playwright tests
 docs/           Scope, architecture, API, security, operations, and onboarding notes
 ```
 
-Backend business modules now separate `subcontractors/`, `workers/`, and `compliance/` service/repository/model files. `imports/` remains a cross-domain module because import confirmation writes more than one record type. Organizations and user identity models remain under their modules. `records/validation.ts` holds record schemas reused by API boundaries and imports.
+Backend business modules include `subcontractors/`, `workers/`, `evidence/`, and `compliance/` service/repository/model files. Evidence metadata is stored separately from uploaded files and review decisions. Compliance also has a platform requirement-library service/repository/model. `imports/` remains cross-domain because import confirmation writes more than one record type. Organizations and user identity models remain under their modules. `records/validation.ts` holds record schemas reused by API boundaries and imports.
 
 ## Frontend and routes
 
 `src/app` owns URL structure. `(marketing)`, `(auth)`, and `(external)` are route groups; they do not add URL segments. The root layout loads fonts, global CSS, theme state, and toast UI. The tenant workspace layout at `src/app/workspace/[organizationId]/layout.tsx` verifies the active tenant and membership on the server, loads the organization name, and mounts the shared `WorkspaceShell`.
 
-Authenticated tenant pages now render feature components directly. Subcontractor and worker pages use API-backed feature components; compliance and team pages render their connected feature components. Other tenant pages display an explicit “not connected” state. Platform `/admin/*` routes still require a Super Admin session but currently render an unavailable state rather than fabricated customer or billing data.
+Tenant route pages are thin wrappers around `TenantDashboard` in `src/frontend/features/workspace/authenticated-dashboard.tsx`. The tenant layout and dashboard both check tenant access; the dashboard passes the verified organization ID and route segments to `WorkspaceScreen`, a shared path dispatcher. Connected subcontractor, worker, compliance, team, and import operations use frontend services; unconnected workspace screens show explicit unavailable states without client-side records. `SubcontractorsPage` and `WorkersPage` under their domain feature folders exist but are not currently called by the App Router flow.
 
-`src/app/dev-preview` is isolated from production. Its layout mounts `MockWorkspaceProvider`; `src/frontend/preview/` contains its reducer, mock data, shell adapter, dispatcher, and preview-only views. The preview dispatcher remains large, but production tenant routes no longer import it or consume preview state.
+The provider, reducer, and initial workspace state live in `src/frontend/features/workspace/workspace-state-provider.tsx` and `workspace-state.ts`; authenticated tenant layouts mount that provider. `WorkspaceScreen` loads real subcontractor and worker records through their API services and keeps those records in the reducer for the active tenant. Document, report, notification, request, billing, and training workflows show unavailable UI until connected services exist.
 
-Marketing pages still share the large client component `src/frontend/features/marketing/marketing-page.tsx`, selected by a `page` prop. Marketing copy/pricing are presentation content. The contact form only validates locally and shows a preview confirmation. Auth routes share `AuthPage(screen=...)`; login uses Auth.js `signIn`, while matching self-service API flows are disabled in production until their security controls are verified.
+Marketing pages still share the client component `src/frontend/features/marketing/marketing-page.tsx`, selected by a `page` prop. Marketing copy/pricing are presentation content. The contact form is unavailable until a contact service is connected. Auth routes share `AuthPage(screen=...)`; login uses Auth.js `signIn`, while matching self-service API flows are disabled in production until their security controls are verified.
 
-Feature UI lives in `src/frontend/features`; reusable primitives and shared UI are in `src/frontend/components`. Connected API operations live in `src/frontend/services/{auth,subcontractors,workers,requirements,imports,team}.ts`. Components use local React state and effects; there is no data cache/query library or custom hook layer.
+Feature UI lives in `src/frontend/features`; reusable primitives and shared UI are in `src/frontend/components`. Connected API operations live in centralized modules under `src/frontend/services/{auth,subcontractors,workers,requirements,imports,team}.ts`. Components use local React state/effects and the workspace reducer; there is no data cache/query library or custom data-hook layer.
 
 ```text
 Page -> feature -> frontend service -> apiRequest/apiDownload
@@ -86,11 +86,11 @@ src/app/workspace/[organizationId]/subcontractors/page.tsx
 
 The page fetches active or archived lists, creates/edits through POST/PATCH, and archives through DELETE. The route validates the request, the service checks `organization:manage` and resolves the session actor, and the repository scopes writes by verified organization. The unique organization/name index remains unchanged. `SubcontractorPage` does not calculate document completeness because there is no production document data path.
 
-Workers follow the same route/service/repository/model flow in `src/backend/modules/workers/`; worker services verify that the parent subcontractor is active and belongs to the verified tenant. Compliance checklist reads/writes use `src/backend/modules/compliance/`. Team and import frontends use `src/frontend/services/team.ts` and `imports.ts`.
+Workers follow the same route/service/repository/model flow in `src/backend/modules/workers/`; worker services verify that the parent subcontractor is active and belongs to the verified tenant. Tenant checklist reads/writes use `src/backend/modules/compliance/`. Evidence metadata writes use `src/backend/modules/evidence/` and verify the tenant, active owner, requirement scope and trade. `/admin/requirements` is the connected platform starter-library editor: `AdminScreen` renders `AdminRequirements`, which calls `apiRequest()` with paths from `apiRoutes.admin` directly; the backend platform-library service restricts these operations to `platform_super_admin`. Other platform-admin panels show unavailable UI. Tenant team and import frontends use `src/frontend/services/team.ts` and `imports.ts`.
 
-### Preview and unavailable pages
+### Unavailable pages
 
-`/dev-preview` renders `src/frontend/preview/workspace-screen.tsx` with `mockWorkspaceReducer` state from `src/frontend/preview/mock-data.ts`. Those screens are in-memory examples and do not control access or persist changes. Production document review/upload, requests, reports, billing, notifications, detail pages, training, and most settings are not connected; their tenant pages now say so rather than showing preview business records. `/upload/[token]` remains a safe placeholder without token-backed upload.
+In tenant workspaces, subcontractor/worker lists and mutations, requirement templates, evidence metadata entry, team operations and imports are connected to tenant-scoped APIs. Document storage/review, requests, reports, billing, notifications, training, and most settings are not connected. `/upload/[token]` remains an unavailable route without token-backed upload.
 
 ## Tenant access
 
@@ -99,7 +99,7 @@ Workers follow the same route/service/repository/model flow in `src/backend/modu
 ## Maintainability notes
 
 - The strongest boundaries are thin Route Handlers, Zod input validation, shared API envelopes/path builders, explicit tenant authorization, and service/repository splits in the domain modules.
-- Preview data is now isolated under `frontend/preview`; its 980-line dispatcher remains the main refactoring concentration point. Marketing (954 lines) and auth (513 lines) still contain several screens in large client files, although marketing route selection now lives in the App Router pages.
+- `WorkspaceScreen` (about 1,500 lines) is the shared tenant dispatcher and still combines route selection, state, service calls, forms, and dialogs. `AdminScreen` and `marketing-page.tsx` also host multiple panels/screens. Separate subcontractor/worker feature page components exist but are not wired to the route flow.
 - `globals.css` is 2,911 lines and still mixes global tokens with a large set of legacy workspace styles. Migrate styles selectively while preserving appearance.
 - Some feature data logic still sits in client components; there is no shared query/cache abstraction. Keep local state unless more than one feature needs the same behavior.
-- Many UI areas remain intentionally unavailable until server workflows exist. Do not infer backend connectivity from the presence of a preview panel, adapter, or marketing claim.
+- Many UI areas remain intentionally unavailable until server workflows exist. Do not infer backend connectivity from a placeholder panel, adapter, or marketing claim.

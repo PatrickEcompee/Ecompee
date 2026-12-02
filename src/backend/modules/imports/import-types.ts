@@ -2,9 +2,24 @@ export const importTypes = ["subcontractors", "workers", "requirements", "staff"
 export type ImportType = (typeof importTypes)[number];
 
 export const importTemplateColumns: Record<ImportType, string[]> = {
-  subcontractors: ["company_name", "trade", "primary_contact", "email", "phone", "address", "notes"],
+  subcontractors: [
+    "company_name",
+    "trade",
+    "primary_contact",
+    "email",
+    "phone",
+    "address",
+    "notes",
+  ],
   workers: ["subcontractor_name", "worker_name", "trade", "role"],
-  requirements: ["trade", "document_name", "document_type", "no_expiry", "renewal_months"],
+  requirements: [
+    "trade",
+    "document_name",
+    "document_type",
+    "evidence_scope",
+    "no_expiry",
+    "renewal_months",
+  ],
   staff: ["full_name", "email", "role"],
 };
 

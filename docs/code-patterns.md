@@ -17,7 +17,7 @@ src/
 │   ├── (external)/upload/[token]/page.tsx
 │   ├── (marketing)/{page.tsx,contact/page.tsx,features/page.tsx,how-it-works/page.tsx,pricing/page.tsx}
 │   ├── admin/
-│   │   ├── {page.tsx,audit-logs/page.tsx,document-status/page.tsx,profile/page.tsx,subscriptions/page.tsx,users/page.tsx}
+│   │   ├── {page.tsx,audit-logs/page.tsx,document-status/page.tsx,profile/page.tsx,requirements/page.tsx,subscriptions/page.tsx,users/page.tsx}
 │   │   ├── customers/{page.tsx,[customerId]/page.tsx}
 │   │   └── settings/{page.tsx,documents-reminders/page.tsx,general/page.tsx,integrations/page.tsx,notifications-email/page.tsx,plans-limits/page.tsx,security-authentication/page.tsx,uploads/page.tsx}
 │   ├── api/
@@ -26,6 +26,7 @@ src/
 │   │   ├── internal/ready/route.ts
 │   │   └── v1/
 │   │       ├── auth/{accept-invitation,forgot-password,register,resend-verification,reset-password,resume-registration,verify-registration}/route.ts
+│   │       ├── admin/requirements/{route.ts,[trade]/route.ts}
 │   │       └── organizations/[organizationId]/
 │   │           ├── compliance/requirements/{route.ts,[templateId]/route.ts}
 │   │           ├── imports/{route.ts,template/route.ts,[importId]/confirm/route.ts}
@@ -33,10 +34,6 @@ src/
 │   │           ├── subcontractors/{route.ts,[subcontractorId]/route.ts}
 │   │           ├── team/[memberId]/route.ts
 │   │           └── workers/{route.ts,[workerId]/route.ts}
-│   ├── dev-preview/
-│   │   ├── {layout.tsx,page.tsx}
-│   │   ├── [role]/[[...segments]]/page.tsx
-│   │   └── upload/[state]/page.tsx
 │   ├── workspace/
 │   │   ├── page.tsx
 │   │   └── [organizationId]/
@@ -60,12 +57,13 @@ src/
 │   ├── database/mongoose.ts
 │   ├── integrations/{email/mailer.ts,storage/r2.ts,stripe/client.ts}
 │   ├── modules/
-│   │   ├── compliance/{model.ts,repository.ts,service.ts,starter-templates.ts}
+│   │   ├── compliance/{model.ts,repository.ts,service.ts,starter-templates.ts,platform-library-model.ts,platform-library-repository.ts,platform-library-service.ts}
 │   │   ├── imports/{import-types.ts,parse-file.ts,repository.ts,service.ts,models/import-audit-event.ts,models/import-job.ts}
 │   │   ├── organizations/models/{invitation.ts,membership.ts,organization.ts}
 │   │   ├── records/validation.ts
 │   │   ├── shared/record-utils.ts
 │   │   ├── subcontractors/{model.ts,repository.ts,service.ts}
+│   │   ├── workers/{model.ts,repository.ts,service.ts}
 │   │   └── users/models/{action-token.ts,pending-registration.ts,user.ts}
 │   ├── security/{passwords.ts,tenant-access.ts}
 │   └── utils/api-response.ts
@@ -73,14 +71,14 @@ src/
 ├── frontend/
 │   ├── components/{feedback/toaster.tsx,forms/form-field.tsx,shared/async-state.tsx,shared/empty-state.tsx,shared/theme-provider.tsx,shared/theme-toggle.tsx,ui/badge.tsx,ui/button.tsx,ui/card.tsx,ui/dialog.tsx,ui/dropdown-menu.tsx,ui/input.tsx,ui/pagination.tsx,ui/table.tsx}
 │   ├── features/
+│   │   ├── admin/{admin-requirements.tsx,admin-screen.tsx,admin-settings.tsx,admin-users.tsx}
 │   │   ├── auth/{accept-invitation.tsx,auth-page.tsx,invite-staff-form.tsx}
-│   │   ├── marketing/{how-timeline.tsx,marketing-page.tsx,workflow-preview.tsx}
+│   │   ├── marketing/{how-timeline.tsx,marketing-page.tsx,workflow-illustration.tsx}
 │   │   ├── subcontractors/subcontractors-page.tsx
 │   │   ├── workers/workers-page.tsx
-│   │   └── workspace/{authenticated-dashboard.tsx,checklist-overview.tsx,import-wizard.tsx,team-overview.tsx,unavailable.tsx,workspace-navigation.ts,workspace-shell.tsx}
+│   │   └── workspace/{authenticated-dashboard.tsx,checklist-overview.tsx,company-overview.tsx,data-grid.tsx,document-detail.tsx,documents-overview.tsx,import-wizard.tsx,reports-overview.tsx,request-wizard.tsx,requests-overview.tsx,subcontractor-detail.tsx,subcontractors-overview.tsx,team-overview.tsx,unavailable.tsx,worker-detail.tsx,workers-overview.tsx,workspace-billing.tsx,workspace-navigation.ts,workspace-profile.tsx,workspace-screen.tsx,workspace-settings.tsx,workspace-shell.tsx,workspace-state-provider.tsx,workspace-state.ts}
 │   ├── layouts/dashboard-frame.tsx
 │   ├── lib/api-client.ts
-│   ├── preview/{company-overview.tsx,data-grid.tsx,document-detail.tsx,documents-overview.tsx,mock-data.ts,mock-workspace-provider.tsx,preview-workspace-shell.tsx,request-wizard.tsx,reports-overview.tsx,requests-overview.tsx,subcontractor-detail.tsx,subcontractors-overview.tsx,upload-preview.tsx,worker-detail.tsx,workers-overview.tsx,workspace-billing.tsx,workspace-profile.tsx,workspace-screen.tsx,workspace-settings.tsx}
 │   └── services/{auth.ts,imports.ts,requirements.ts,subcontractors.ts,team.ts,workers.ts}
 ├── shared/
 │   ├── constants/{admin-settings.ts,permissions.ts}
@@ -99,51 +97,47 @@ Physical line counts, including comments and blank lines; CSS is included.
 | Rank | File                                                           | Lines |
 | ---: | -------------------------------------------------------------- | ----: |
 |    1 | `src/app/globals.css`                                          | 2,911 |
-|    2 | `src/frontend/preview/workspace-screen.tsx`                    |   980 |
-|    3 | `src/frontend/features/marketing/marketing-page.tsx`           |   954 |
-|    4 | `src/frontend/features/auth/auth-page.tsx`                     |   513 |
-|    5 | `src/backend/auth/registration.ts`                             |   439 |
-|    6 | `src/frontend/preview/company-overview.tsx`                    |   395 |
-|    7 | `src/frontend/features/subcontractors/subcontractors-page.tsx` |   278 |
-|    8 | `src/frontend/features/workers/workers-page.tsx`               |   250 |
-|    9 | `src/frontend/preview/data-grid.tsx`                           |   232 |
-|   10 | `src/frontend/preview/mock-data.ts`                            |   217 |
-|   11 | `src/backend/modules/imports/service.ts`                       |   208 |
-|   12 | `src/backend/modules/imports/repository.ts`                    |   200 |
-|   13 | `src/backend/auth/invitations.ts`                              |   192 |
-|   14 | `src/backend/modules/workers/service.ts`                       |   177 |
-|   15 | `src/app/not-found.tsx`                                        |   162 |
+|    2 | `src/frontend/features/workspace/workspace-screen.tsx`         | 1,496 |
+|    3 | `src/frontend/features/marketing/marketing-page.tsx`           |   968 |
+|    4 | `src/frontend/features/admin/admin-screen.tsx`                 |   963 |
+|    5 | `src/frontend/features/auth/auth-page.tsx`                     |   554 |
+|    6 | `src/backend/auth/registration.ts`                             |   445 |
+|    7 | `src/frontend/features/workspace/company-overview.tsx`         |   422 |
+|    8 | `src/backend/modules/imports/service.ts`                       |   384 |
+|    9 | `src/frontend/features/admin/admin-settings.tsx`               |   381 |
+|   10 | `src/frontend/features/workspace/checklist-overview.tsx`       |   381 |
+|   11 | `src/frontend/features/workspace/workspace-shell.tsx`          |   296 |
+|   12 | `src/backend/auth/invitations.ts`                              |   283 |
+|   13 | `src/frontend/features/subcontractors/subcontractors-page.tsx` |   278 |
+|   14 | `src/frontend/features/workspace/import-wizard.tsx`            |   277 |
+|   15 | `src/frontend/features/workspace/team-overview.tsx`            |   262 |
 
 ## Subcontractor management example
 
 ### Route entry and feature
 
-The App Router page validates tenant manage access before returning the client feature. The parent layout separately verifies active tenant membership and provides navigation.
+The page is a thin route wrapper. `TenantDashboard` performs tenant authorization and sends the route segment to the shared `WorkspaceScreen` dispatcher. The layout also verifies access and supplies the shell/provider.
 
 ```tsx
 // src/app/workspace/[organizationId]/subcontractors/page.tsx
-const access = await authorizeCurrentTenantAccess(organizationId, "organization:manage");
-if (!access.allowed) {
-  if (access.reason === "unauthenticated") redirect(pageRoutes.login);
-  notFound();
+export default async function Page({ params }: { params: Promise<{ organizationId: string }> }) {
+  const { organizationId } = await params;
+  return <TenantDashboard organizationId={organizationId} path={["subcontractors"]} />;
 }
-return (
-  <SubcontractorsPage
-    organizationId={access.organizationId}
-    basePath={pageRoutes.workspaceForOrganization(access.organizationId)}
-  />
-);
 ```
 
-`src/frontend/features/subcontractors/subcontractors-page.tsx` owns list/filter/dialog UI and calls typed service functions. It does not read preview context. The preview’s visually similar table remains under `src/frontend/preview/subcontractors-overview.tsx`.
+`TenantDashboard` in `src/frontend/features/workspace/authenticated-dashboard.tsx` checks `organization:read` and passes the verified tenant ID to `WorkspaceScreen`. `WorkspaceScreen` loads live subcontractor/worker records into `WorkspaceStateProvider`, branches on `path.join("/")`, and renders `SubcontractorsOverview`; its form handlers call `src/frontend/services/subcontractors.ts`. The separate `src/frontend/features/subcontractors/subcontractors-page.tsx` is present but has no current caller, so it is not the active route flow.
 
 ```tsx
-// src/frontend/features/subcontractors/subcontractors-page.tsx (excerpt)
-const result = await listSubcontractors(organizationId, status);
-setRecords(result.subcontractors);
-// on submit:
-await saveSubcontractor(organizationId, form, editing?.id);
-await refresh();
+// src/frontend/features/workspace/workspace-screen.tsx (excerpt)
+const [activePayload, archivedPayload] = await Promise.all([
+  listSubcontractors(organizationId),
+  listSubcontractors(organizationId, "archived"),
+]);
+dispatch({
+  type: "load-subcontractors",
+  records: [...activePayload.subcontractors, ...archivedPayload.subcontractors],
+});
 ```
 
 ### Reusable UI
@@ -156,9 +150,9 @@ export function Button({ className, variant, size, ...props }: ButtonProps) {
   return <button className={cn(buttonStyles({ variant, size }), className)} {...props} />;
 }
 
-// src/frontend/features/subcontractors/subcontractors-page.tsx
-<Button onClick={() => openForm()}>
-  <Plus size={16} /> Add subcontractor
+// src/frontend/features/admin/admin-requirements.tsx
+<Button variant="secondary" onClick={() => void save()}>
+  <Save size={14} /> Save template
 </Button>;
 ```
 
@@ -252,25 +246,21 @@ export function hasPermission(role: UserRole, permission: Permission): boolean {
 
 The URL organization ID is not proof of access. The service passes the verified organization ID to repositories. Super Admin has no implicit tenant permission.
 
-### Workspace and preview state
+### Workspace state
 
-`src/app/workspace/[organizationId]/layout.tsx` verifies membership and renders `WorkspaceShell`; it does not mount a mock provider. `WorkspaceShell` derives the current section from `usePathname()` and uses verified tenant display data passed by the layout.
+`src/app/workspace/[organizationId]/layout.tsx` verifies membership and mounts `WorkspaceStateProvider` plus `WorkspaceShell`. Tenant pages dispatch through `WorkspaceScreen` and use the shared workspace reducer for UI state.
 
 ```tsx
-// src/app/dev-preview/layout.tsx
-if (process.env.NODE_ENV === "production") notFound();
-return <MockWorkspaceProvider>{children}</MockWorkspaceProvider>;
-
-// src/frontend/preview/mock-workspace-provider.tsx
-const [state, dispatch] = useReducer(mockWorkspaceReducer, initialMockWorkspace);
+// src/frontend/features/workspace/workspace-state-provider.tsx
+const [state, dispatch] = useReducer(workspaceReducer, initialWorkspaceState);
 return (
-  <MockWorkspaceContext.Provider value={{ state, dispatch }}>
+  <WorkspaceStateContext.Provider value={{ state, dispatch }}>
     {children}
-  </MockWorkspaceContext.Provider>
+  </WorkspaceStateContext.Provider>
 );
 ```
 
-Only `/dev-preview` mounts that provider. Its state, reducer, and preview-only views are under `src/frontend/preview`; tenant routes load API-backed data locally in their feature pages. Connected team/compliance/import features also remain usable in their relevant workspace routes. Other production tenant pages render `WorkspaceUnavailable` until a backend workflow exists.
+The provider/reducer implementation is in `src/frontend/features/workspace/workspace-state{,-provider}.ts*`. It caches API-backed subcontractor and worker records for the authenticated tenant screens. Unconnected workflows display unavailable states and do not create client-side records.
 
 ## Adding code in the current style
 
@@ -279,7 +269,7 @@ Only `/dev-preview` mounts that provider. Its state, reducer, and preview-only v
 1. Add a thin App Router `page.tsx` under `src/app`. A dynamic Next 16 page awaits `params: Promise<...>`.
 2. Put stateful UI in `src/frontend/features/<area>/`; use primitives from `src/frontend/components`.
 3. For tenant pages, use the verified organization ID supplied by server authorization. Keep API authorization independent of the layout gate.
-4. Reuse `WorkspaceShell` via the tenant layout. Do not add preview context to production pages.
+4. Reuse `WorkspaceShell` via the tenant layout.
 
 ### Add a connected API operation
 
@@ -290,8 +280,7 @@ Only `/dev-preview` mounts that provider. Its state, reducer, and preview-only v
 
 ## Patterns to keep in mind
 
-- Production pages are direct feature entries for connected subcontractors, workers, team, and compliance paths; unimplemented production routes display a clear unavailable state. `/admin/*` remains protected but its screens are currently unavailable.
-- `/dev-preview` still uses a large path dispatcher and in-memory state. It is deliberately isolated and must not be used as an authorization or persistence example.
+- Tenant route pages dispatch through `TenantDashboard` and the shared `WorkspaceScreen`; some direct domain page components exist but are currently unused. Connected records use centralized services; unimplemented flows show unavailable UI. Most `/admin/*` panels are unconnected, with `/admin/requirements` as the current API-backed exception.
 - Marketing and auth still use multi-screen components selected by props. Split them when changing those areas if it improves the local flow; avoid a broad visual rewrite.
 - API request/error handling is centralized; Auth.js `signIn`/`signOut` remains separate. `postAuth()` uses `apiFetch()` because verification UI needs status and error payload fields.
 - `src/backend/modules/records/validation.ts` remains shared across subcontractor/worker schemas and import parsing. Domain services/repositories/models are split under their domain module; import confirmation remains cross-domain.

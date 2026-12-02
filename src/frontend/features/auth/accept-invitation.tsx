@@ -15,14 +15,17 @@ export function AcceptInvitation() {
     setMessage("");
     try {
       const token = new URLSearchParams(window.location.search).get("token");
-      const result = await postAuth<{ data?: { message?: string }; error?: { message?: string } }>("accept-invitation", {
+      const result = await postAuth<{ data?: { message?: string }; error?: { message?: string } }>(
+        "accept-invitation",
+        {
           token,
           name: existing ? "" : name,
           password: existing ? "" : password,
-      });
+        },
+      );
       setMessage(
         result.ok
-          ? result.payload?.data?.message ?? "Invitation accepted."
+          ? (result.payload?.data?.message ?? "Invitation accepted.")
           : (result.payload?.error?.message ?? "Unable to accept invitation."),
       );
       if (result.ok) {
@@ -43,7 +46,7 @@ export function AcceptInvitation() {
           Existing users must sign in with the invited email first, then reopen this link.
         </p>
         <form onSubmit={submit} className="grid gap-4">
-          <label className="flex gap-2 text-body">
+          <label className="text-body flex gap-2">
             <input
               type="checkbox"
               checked={existing}
@@ -53,7 +56,7 @@ export function AcceptInvitation() {
           </label>
           {!existing && (
             <>
-              <label className="grid gap-1 text-body">
+              <label className="text-body grid gap-1">
                 Your name
                 <input
                   required
@@ -64,7 +67,7 @@ export function AcceptInvitation() {
                   className="h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3"
                 />
               </label>
-              <label className="grid gap-1 text-body">
+              <label className="text-body grid gap-1">
                 Password
                 <input
                   required
@@ -80,7 +83,7 @@ export function AcceptInvitation() {
           )}
           <button
             disabled={busy}
-            className="rounded-lg bg-[var(--accent)] px-4 py-3 text-button text-[#061626] disabled:opacity-60"
+            className="text-button rounded-lg bg-[var(--accent)] px-4 py-3 text-[#061626] disabled:opacity-60"
           >
             {busy ? "Please wait…" : "Accept invitation"}
           </button>

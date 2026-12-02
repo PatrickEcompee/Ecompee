@@ -25,6 +25,18 @@ export async function createWorker(organizationId: string, input: Record<string,
   return { record: payload.worker };
 }
 
+export async function updateWorker(
+  organizationId: string,
+  id: string,
+  input: Record<string, unknown>,
+) {
+  const payload = await apiRequest<{ worker: WorkerRecord }>(
+    apiRoutes.organization(organizationId).worker(id),
+    { method: "PATCH", body: jsonBody(input) },
+  );
+  return { record: payload.worker };
+}
+
 export async function archiveWorker(organizationId: string, id: string) {
   return apiRequest<{ message?: string }>(apiRoutes.organization(organizationId).worker(id), {
     method: "DELETE",

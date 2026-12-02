@@ -2,15 +2,191 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Archive, ArrowRight, Plus, Search } from "lucide-react";
-import { useMockWorkspace } from "@/frontend/features/workspace/workspace-state-provider";
+import { useWorkspaceState } from "@/frontend/features/workspace/workspace-state-provider";
 import { EmptyState } from "@/frontend/components/shared/empty-state";
 import { StatusBadge } from "@/frontend/features/workspace/data-grid";
 
-export function SubcontractorsOverview({ basePath, onAdd, onArchive, onImport, recordsStatus = "ready", documentDataAvailable = true }: { basePath:string; onAdd:()=>void; onArchive:(id:string)=>void; onImport?:()=>void; recordsStatus?: "loading" | "ready" | "unavailable"; documentDataAvailable?: boolean }) {
-  const {state} = useMockWorkspace();
-  const [query,setQuery] = useState("");
-  const [trade,setTrade] = useState("All trades");
-  const [archived,setArchived] = useState(false);
-  const companies = state.subcontractors.filter(sub => (archived ? sub.status === "Archived" : sub.status !== "Archived") && (trade === "All trades" || sub.trade === trade) && `${sub.name} ${sub.trade} ${sub.contact} ${sub.email}`.toLowerCase().includes(query.toLowerCase()));
-  return <><div className="workspace-page-heading"><div><p className="eyebrow">COMPANY EVIDENCE</p><h1>Subcontractors</h1><p>Company records, trade activity and the evidence pack that sits behind each subcontractor.</p></div><div className="flex gap-2">{onImport&&<button type="button" onClick={onImport} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-button">Import records</button>}<button type="button" onClick={onAdd} className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-3 text-button text-[#061626]"><Plus size={16}/> Add subcontractor</button></div></div><div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3"><label className="relative min-w-[180px] flex-1"><Search size={14} className="absolute top-3 left-3 text-[var(--muted)]"/><input aria-label="Search subcontractors" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search company, contact or worker" className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] pl-9 text-body-small outline-none focus:border-[var(--accent)]"/></label><select aria-label="Trade" value={trade} onChange={e=>setTrade(e.target.value)} className="h-10 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-body-small"><option>All trades</option>{Array.from(new Set(state.subcontractors.map(s=>s.trade))).map(t=><option key={t}>{t}</option>)}</select><div className="flex rounded-xl bg-[var(--surface-raised)] p-1">{[false,true].map(item=><button key={String(item)} type="button" onClick={()=>setArchived(item)} className={`rounded-full px-3 py-2 text-filter ${archived===item ? "bg-[var(--accent)] text-[#061626]" : "text-[var(--muted)]"}`}>{item ? "Archived" : "Active"}</button>)}</div></div><div className="mt-4 overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)]"><table className="w-full min-w-[720px] text-left"><thead><tr className="border-b border-[var(--border)]">{["Company","Contact","Requirements","Outstanding","Nearest expiry","Status",""].map(h=><th key={h} className="px-4 py-3 text-caption font-semibold tracking-[.1em] text-[var(--muted)] uppercase">{h}</th>)}</tr></thead><tbody>{companies.map(sub=>{const docs=state.documents.filter(d=>d.owner===sub.name);const outstanding=docs.filter(d=>["Missing","Requested"].includes(d.status)).length;const expiry=docs.find(d=>["Expiring","Expired"].includes(d.status));return <tr key={sub.id} className="border-b border-[var(--border)]/50"><td className="px-4 py-4 text-body-small"><Link href={`${basePath}/subcontractors/${sub.id}`} className="hover:text-[var(--accent)]">{sub.name}</Link><small className="mt-1 block text-metadata text-[var(--muted)]">{sub.trade} · {sub.workers} workers</small></td><td className="px-4 text-metadata text-[var(--muted)]">{sub.contact}<small className="mt-1 block">{sub.email}</small></td><td className="px-4 text-body-small">{documentDataAvailable ? docs.length : "-"}</td><td className="px-4 text-body-small">{documentDataAvailable ? outstanding : "-"}</td><td className="px-4 text-metadata text-[var(--muted)]">{expiry?.expiry ?? "-"}</td><td className="px-4"><StatusBadge status={sub.status}/></td><td className="px-4"><span className="flex gap-3">{!archived && <button type="button" aria-label={`Archive ${sub.name}`} onClick={()=>onArchive(sub.id)}><Archive size={14}/></button>}<Link href={`${basePath}/subcontractors/${sub.id}`} aria-label={`Open ${sub.name}`}><ArrowRight size={14}/></Link></span></td></tr>})}</tbody></table>{companies.length === 0 && <EmptyState className="m-4" title={recordsStatus === "loading" ? "Loading subcontractors" : recordsStatus === "ready" ? "No subcontractors found" : "Subcontractor data unavailable"} description={recordsStatus === "unavailable" ? "Records could not be loaded." : undefined} />}</div></>;
+export function SubcontractorsOverview({
+  basePath,
+  onAdd,
+  onArchive,
+  onImport,
+  recordsStatus = "ready",
+}: {
+  basePath: string;
+  onAdd: () => void;
+  onArchive: (id: string) => void;
+  onImport?: () => void;
+  recordsStatus?: "loading" | "ready" | "unavailable";
+}) {
+  const { state } = useWorkspaceState();
+  const [query, setQuery] = useState("");
+  const [trade, setTrade] = useState("All trades");
+  const [archived, setArchived] = useState(false);
+  const companies = state.subcontractors.filter(
+    (sub) =>
+      (archived ? sub.status === "Archived" : sub.status !== "Archived") &&
+      (trade === "All trades" || sub.trade === trade) &&
+      `${sub.name} ${sub.trade} ${sub.contact} ${sub.email}`
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+  );
+  return (
+    <>
+      <div className="workspace-page-heading">
+        <div>
+          <p className="eyebrow">COMPANY EVIDENCE</p>
+          <h1>Subcontractors</h1>
+          <p>
+            Company records, trade activity and the evidence pack that sits behind each
+            subcontractor.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          {onImport && (
+            <button
+              type="button"
+              onClick={onImport}
+              className="text-button inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
+            >
+              Import records
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onAdd}
+            className="text-button inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-3 text-[#061626]"
+          >
+            <Plus size={16} /> Add subcontractor
+          </button>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
+        <label className="relative min-w-[180px] flex-1">
+          <Search size={14} className="absolute top-3 left-3 text-[var(--muted)]" />
+          <input
+            aria-label="Search subcontractors"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search company, contact or worker"
+            className="text-body-small h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] pl-9 outline-none focus:border-[var(--accent)]"
+          />
+        </label>
+        <select
+          aria-label="Trade"
+          value={trade}
+          onChange={(e) => setTrade(e.target.value)}
+          className="text-body-small h-10 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3"
+        >
+          <option>All trades</option>
+          {Array.from(new Set(state.subcontractors.map((s) => s.trade))).map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+        <div className="flex rounded-xl bg-[var(--surface-raised)] p-1">
+          {[false, true].map((item) => (
+            <button
+              key={String(item)}
+              type="button"
+              onClick={() => setArchived(item)}
+              className={`text-filter rounded-full px-3 py-2 ${archived === item ? "bg-[var(--accent)] text-[#061626]" : "text-[var(--muted)]"}`}
+            >
+              {item ? "Archived" : "Active"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mt-4 overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+        <table className="w-full min-w-[720px] text-left">
+          <thead>
+            <tr className="border-b border-[var(--border)]">
+              {[
+                "Company",
+                "Contact",
+                "Requirements",
+                "Outstanding",
+                "Nearest expiry",
+                "Status",
+                "",
+              ].map((h) => (
+                <th
+                  key={h}
+                  className="text-caption px-4 py-3 font-semibold tracking-[.1em] text-[var(--muted)] uppercase"
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {companies.map((sub) => (
+                <tr key={sub.id} className="border-b border-[var(--border)]/50">
+                  <td className="text-body-small px-4 py-4">
+                    <Link
+                      href={`${basePath}/subcontractors/${sub.id}`}
+                      className="hover:text-[var(--accent)]"
+                    >
+                      {sub.name}
+                    </Link>
+                    <small className="text-metadata mt-1 block text-[var(--muted)]">
+                      {sub.trade} · {sub.workers} workers
+                    </small>
+                  </td>
+                  <td className="text-metadata px-4 text-[var(--muted)]">
+                    {sub.contact}
+                    <small className="mt-1 block">{sub.email}</small>
+                  </td>
+                  <td className="text-body-small px-4">
+                    —
+                  </td>
+                  <td className="text-body-small px-4">
+                    —
+                  </td>
+                  <td className="text-metadata px-4 text-[var(--muted)]">
+                    —
+                  </td>
+                  <td className="px-4">
+                    <StatusBadge status={sub.status} />
+                  </td>
+                  <td className="px-4">
+                    <span className="flex gap-3">
+                      {!archived && (
+                        <button
+                          type="button"
+                          aria-label={`Archive ${sub.name}`}
+                          onClick={() => onArchive(sub.id)}
+                        >
+                          <Archive size={14} />
+                        </button>
+                      )}
+                      <Link
+                        href={`${basePath}/subcontractors/${sub.id}`}
+                        aria-label={`Open ${sub.name}`}
+                      >
+                        <ArrowRight size={14} />
+                      </Link>
+                    </span>
+                  </td>
+                </tr>
+            ))}
+          </tbody>
+        </table>
+        {companies.length === 0 && (
+          <EmptyState
+            className="m-4"
+            title={
+              recordsStatus === "loading"
+                ? "Loading subcontractors"
+                : recordsStatus === "ready"
+                  ? "No subcontractors found"
+                  : "Subcontractor data unavailable"
+            }
+            description={
+              recordsStatus === "unavailable" ? "Records could not be loaded." : undefined
+            }
+          />
+        )}
+      </div>
+    </>
+  );
 }

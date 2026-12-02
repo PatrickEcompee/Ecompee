@@ -1,9 +1,15 @@
-import { createRequirementTemplate, listRequirementTemplates } from "@/backend/modules/compliance/service";
+import {
+  createRequirementTemplate,
+  listRequirementTemplates,
+} from "@/backend/modules/compliance/service";
 import { newTradeSchema } from "@/backend/modules/records/validation";
 import { tenantAccessErrorResponse } from "@/backend/security/tenant-access";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ organizationId: string }> }) {
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ organizationId: string }> },
+) {
   const { organizationId } = await params;
   try {
     const result = await listRequirementTemplates(organizationId);
@@ -14,16 +20,24 @@ export async function GET(_request: Request, { params }: { params: Promise<{ org
   }
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ organizationId: string }> }) {
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ organizationId: string }> },
+) {
   const { organizationId } = await params;
   let body: unknown;
-  try { body = await request.json(); } catch { return apiError("VALIDATION_ERROR", "Invalid request body.", 400); }
+  try {
+    body = await request.json();
+  } catch {
+    return apiError("VALIDATION_ERROR", "Invalid request body.", 400);
+  }
   const parsed = newTradeSchema.safeParse(body);
   if (!parsed.success) return apiError("VALIDATION_ERROR", "Enter a valid trade name.", 400);
   try {
     const result = await createRequirementTemplate(organizationId, parsed.data);
     if (!result.allowed) {
-      if (result.reason === "duplicate") return apiError("CONFLICT", "A checklist already exists for this trade.", 409);
+      if (result.reason === "duplicate")
+        return apiError("CONFLICT", "A checklist already exists for this trade.", 409);
       return tenantAccessErrorResponse(result)!;
     }
     return apiSuccess({ template: result.template }, 201);

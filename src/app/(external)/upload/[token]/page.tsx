@@ -5,7 +5,7 @@ export default async function UploadLinkPage({ params }: { params: Promise<{ tok
   const { token } = await params;
   void token;
   return (
-    <main className="upload-preview-page">
+    <main className="upload-unavailable-page">
       <section className="upload-card">
         <span className="upload-state-icon">
           <CircleAlert size={23} />
@@ -14,7 +14,7 @@ export default async function UploadLinkPage({ params }: { params: Promise<{ tok
         <h1>We can’t verify this link yet</h1>
         <p>
           Upload links need a server-side token check before showing request details or accepting a
-          file. The upload service is not connected in this frontend preview.
+          file. The secure upload service is not available yet.
         </p>
         <p className="upload-security-note">
           <ShieldCheck size={15} /> No file was selected, transferred or stored.

@@ -7,7 +7,11 @@ const importJobSchema = new Schema(
     organizationId: { type: Schema.Types.ObjectId, ref: "Organization", required: true },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
     confirmedBy: { type: Schema.Types.ObjectId, ref: "User" },
-    type: { type: String, enum: ["subcontractors", "workers", "requirements", "staff"], required: true },
+    type: {
+      type: String,
+      enum: ["subcontractors", "workers", "requirements", "staff"],
+      required: true,
+    },
     filename: { type: String, required: true, maxlength: 255 },
     status: { type: String, enum: ["ready", "blocked", "completed"], required: true },
     rowCount: { type: Number, required: true },

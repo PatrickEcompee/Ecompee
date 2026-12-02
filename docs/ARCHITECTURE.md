@@ -20,7 +20,7 @@
 
 ## Figma reference
 
-Primary design: [ECOMPEE — Figma](https://www.figma.com/design/1qns7uaLP7kUA8uUFLY1Hv/Ecompee?node-id=0-1). The reference was accessible and inspected on 27 November 2026. The public design uses `#061626` navy, `#70F000` electric green, `#FFFFFF`, and supporting deep-blue surfaces including `#061728`, `#05131F`, `#0A1F33` and `#0A2033`, with `#1F3647` borders. Typography is Plus Jakarta Sans for body text and Sora for headings. It shows a public navigation/header, dark hero, workflow sections, plan cards, footer, and a platform admin view with left navigation. This setup implements none of those business screens; it records the reference and uses its typography and palette in the foundation screen. Fonts are bundled locally so builds do not depend on Google Fonts availability. Recheck designs with the client before implementing detailed screens.
+Primary design: [ECOMPEE — Figma](https://www.figma.com/design/1qns7uaLP7kUA8uUFLY1Hv/Ecompee?node-id=0-1). The reference was accessible and inspected on 27 November 2026. The public design uses `#061626` navy, `#70F000` electric green, `#FFFFFF`, and supporting deep-blue surfaces including `#061728`, `#05131F`, `#0A1F33` and `#0A2033`, with `#1F3647` borders. Typography is Plus Jakarta Sans for body text and Sora for headings. The current app implements the public marketing pages and a partial workspace UI, plus connected authentication and selected tenant operations; it does not implement the complete document, billing, reminder, or admin workflows depicted in the design. Fonts are bundled locally so builds do not depend on Google Fonts availability. Check the implementation status in `docs/current-architecture.md` and compare each remaining detailed frame when Figma access is available.
 
 ## System overview
 
@@ -38,7 +38,7 @@ PM2 process group
   └─ Independent Node-cron worker ── backend services / MongoDB / SMTP
 ```
 
-The diagram describes planned connections; external services are not provisioned. Keep all provider secrets and storage/database operations out of Client Components.
+The web app currently connects Auth.js, MongoDB-backed identity and selected tenant modules. Stripe, R2, and SMTP adapters exist, but production provider accounts are not provisioned and most billing, document, and reminder workflows remain future work. The diagram's Stripe webhook and scheduled worker business jobs are planned connections. Keep all provider secrets and storage/database operations out of Client Components.
 
 ## Worker delivery guarantees to add later
 

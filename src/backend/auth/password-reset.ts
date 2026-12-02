@@ -2,6 +2,7 @@ import "server-only";
 
 import { connectDatabase } from "@/backend/database/mongoose";
 import { sendTransactionalEmail } from "@/backend/integrations/email/mailer";
+import { createPasswordResetEmailTemplate } from "@/backend/integrations/email/transactional-templates";
 import { ActionToken } from "@/backend/modules/users/models/action-token";
 import { User } from "@/backend/modules/users/models/user";
 import { hashPassword } from "@/backend/security/passwords";
@@ -31,10 +32,11 @@ export async function requestPasswordReset(email: string): Promise<void> {
   const link = new URL("/reset-password", base);
   link.searchParams.set("token", token);
   try {
+    const emailContent = createPasswordResetEmailTemplate(link.toString());
     await sendTransactionalEmail({
       to: email,
       subject: "Reset your ECOMPEE password",
-      text: `Use this link to reset your password. It expires in 30 minutes. If you did not request this, ignore this email.\n\n${link.toString()}`,
+      ...emailContent,
     });
   } catch (error) {
     await ActionToken.deleteOne({ tokenHash });

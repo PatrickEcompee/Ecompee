@@ -20,21 +20,21 @@ V1 is a responsive web application. Subcontractors and their workers do not have
 
 ## 3. Confirmed decisions
 
-| Topic | V1 decision |
-| --- | --- |
-| Database | MongoDB with Mongoose is the selected database and persistence layer. Do not use PostgreSQL for V1. Production provider, region, backup plan and costs are decided at the operations gate before production. |
-| Initial market | Irish construction. Keep industry and jurisdiction attributes extensible; multi-industry template libraries are deferred. |
-| Company employees | Contractor/company employees are ECOMPEE workspace staff accounts, invited by a company administrator and assigned a basic V1 role. |
-| Subcontractor workers | Workers belong to a subcontractor record. They are not contractor workspace staff, do not receive an ECOMPEE login or workspace role in V1, and may be named as evidence subjects. |
-| V1 roles | ECOMPEE Super Admin, Company Admin and Staff Reviewer. Company Admin manages the tenant; Staff Reviewer has the restricted review permissions approved for V1. Fine-grained five-role RBAC is deferred. |
-| Plan limits | Starter: 10 subcontractors, 50 workers and 2 staff accounts. Professional: 50 subcontractors, 250 workers and 10 staff accounts. Enterprise: custom limits. |
-| Plan configuration | Keep limits, prices, discounts and entitlements centrally configurable on the backend. Do not expose plan-limit editing in the admin UI in V1 or scatter values across UI components. The exact backend update procedure is a Milestone 5 clarification. |
-| Subscription invoices | Invoicing means invoices/receipts for ECOMPEE subscriptions handled through Stripe. V1 does not include a separate customer-invoicing module. |
-| Imports | CSV/Excel import is in V1. It must support agreed, documented import formats. Source-specific competitor migration and file attachments require the import decision gate before Milestone 3. |
-| Expiry calendar | A dedicated expiry calendar is in V1, in addition to lists, dashboard summaries and reminders. |
-| Training enquiry | V1 provides a consent-based enquiry to All Action Safety for employers/contractors and subcontractors, including a secure-link entry. Include an editable course list with “Other” and prefill from existing expiring-certificate metadata. Keep this separate from training booking/provider management. |
-| Upgrade boundary | OCR/extraction, multi-industry template libraries and advanced five-role RBAC belong in the separate post-V1 roadmap unless formally moved into V1 through an approved change. |
-| Ownership | ECOMPEE owns and controls source code, hosting, database and third-party accounts. Do not put live credentials in source or documentation. |
+| Topic                 | V1 decision                                                                                                                                                                                                                                                                                               |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database              | MongoDB with Mongoose is the selected database and persistence layer. Do not use PostgreSQL for V1. Production provider, region, backup plan and costs are decided at the operations gate before production.                                                                                              |
+| Initial market        | Irish construction. Keep industry and jurisdiction attributes extensible; multi-industry template libraries are deferred.                                                                                                                                                                                 |
+| Company employees     | Contractor/company employees are ECOMPEE workspace staff accounts, invited by a company administrator and assigned a basic V1 role.                                                                                                                                                                       |
+| Subcontractor workers | Workers belong to a subcontractor record. They are not contractor workspace staff, do not receive an ECOMPEE login or workspace role in V1, and may be named as evidence subjects.                                                                                                                        |
+| V1 roles              | ECOMPEE Super Admin, Company Admin and Staff Reviewer. Company Admin manages the tenant; Staff Reviewer has the restricted review permissions approved for V1. Fine-grained five-role RBAC is deferred.                                                                                                   |
+| Plan limits           | Starter: 10 subcontractors, 50 workers and 2 staff accounts. Professional: 50 subcontractors, 250 workers and 10 staff accounts. Enterprise: custom limits.                                                                                                                                               |
+| Plan configuration    | Keep limits, prices, discounts and entitlements centrally configurable on the backend. Do not expose plan-limit editing in the admin UI in V1 or scatter values across UI components. The exact backend update procedure is a Milestone 5 clarification.                                                  |
+| Subscription invoices | Invoicing means invoices/receipts for ECOMPEE subscriptions handled through Stripe. V1 does not include a separate customer-invoicing module.                                                                                                                                                             |
+| Imports               | CSV/Excel import is in V1. It must support agreed, documented import formats. Source-specific competitor migration and file attachments require the import decision gate before Milestone 3.                                                                                                              |
+| Expiry calendar       | A dedicated expiry calendar is in V1, in addition to lists, dashboard summaries and reminders.                                                                                                                                                                                                            |
+| Training enquiry      | V1 provides a consent-based enquiry to All Action Safety for employers/contractors and subcontractors, including a secure-link entry. Include an editable course list with “Other” and prefill from existing expiring-certificate metadata. Keep this separate from training booking/provider management. |
+| Upgrade boundary      | OCR/extraction, multi-industry template libraries and advanced five-role RBAC belong in the separate post-V1 roadmap unless formally moved into V1 through an approved change.                                                                                                                            |
+| Ownership             | ECOMPEE owns and controls source code, hosting, database and third-party accounts. Do not put live credentials in source or documentation.                                                                                                                                                                |
 
 ## 4. V1 goals and exclusions
 
@@ -65,14 +65,14 @@ V1 is a responsive web application. Subcontractors and their workers do not have
 
 ## 5. User roles and ownership boundaries
 
-| Actor | V1 access |
-| --- | --- |
-| ECOMPEE Super Admin | Platform administration. No implicit access to customer document contents. Customer-document access requires a documented, authorized purpose and an audit event before access is enabled. |
-| Company Admin | Full permitted access to its own organization, staff, subcontractors, workers, requirements, requests, evidence, settings and subscription views. Cannot access another organization. |
-| Staff Reviewer | Access only to assigned/allowed review and workspace functions. Cannot perform Company Admin or platform-only actions. Exact V1 permission matrix is approved at the Milestone 2 gate. |
-| Contractor employee | An invited Company Admin or Staff Reviewer account in the contractor organization. |
-| Subcontractor | A business/person record owned by a contractor organization; no login in V1. Receives scoped request links. |
-| Subcontractor worker | A worker record belonging to a subcontractor; no login or role in V1. May be the subject of worker-level evidence and reminders through agreed contacts. |
+| Actor                | V1 access                                                                                                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ECOMPEE Super Admin  | Platform administration. No implicit access to customer document contents. Customer-document access requires a documented, authorized purpose and an audit event before access is enabled. |
+| Company Admin        | Full permitted access to its own organization, staff, subcontractors, workers, requirements, requests, evidence, settings and subscription views. Cannot access another organization.      |
+| Staff Reviewer       | Access only to assigned/allowed review and workspace functions. Cannot perform Company Admin or platform-only actions. Exact V1 permission matrix is approved at the Milestone 2 gate.     |
+| Contractor employee  | An invited Company Admin or Staff Reviewer account in the contractor organization.                                                                                                         |
+| Subcontractor        | A business/person record owned by a contractor organization; no login in V1. Receives scoped request links.                                                                                |
+| Subcontractor worker | A worker record belonging to a subcontractor; no login or role in V1. May be the subject of worker-level evidence and reminders through agreed contacts.                                   |
 
 Every tenant-owned record and file operation must resolve to an organization and verify the signed-in user's active membership and permission on the server. Hiding a link in the UI is not authorization.
 
@@ -80,18 +80,18 @@ Every tenant-owned record and file operation must resolve to an organization and
 
 Use one modular Next.js App Router application. Parenthesized route groups organize code but do not appear in browser URLs. Route entry pages stay explicit; shared dashboard components may render reusable sections without collapsing distinct routes.
 
-| Area | V1 route pattern |
-| --- | --- |
-| Marketing | `/`, `/features`, `/how-it-works`, `/pricing`, `/contact` |
-| Authentication | `/login`, `/signup`, `/signup/verify`, `/forgot-password`, `/reset-password`, `/invite` |
+| Area                    | V1 route pattern                                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Marketing               | `/`, `/features`, `/how-it-works`, `/pricing`, `/contact`                                                                                                                       |
+| Authentication          | `/login`, `/signup`, `/signup/verify`, `/forgot-password`, `/reset-password`, `/invite`                                                                                         |
 | Platform administration | `/admin`, `/admin/customers`, `/admin/users`, `/admin/requirements`, `/admin/subscriptions`, `/admin/document-status`, `/admin/audit-logs`, `/admin/settings`, `/admin/profile` |
-| Company workspace | `/workspace` for workspace selection/entry; `/workspace/[organizationId]` for a tenant and its explicit section routes |
-| Evidence upload | `/upload/[token]` for a scoped external upload request; no subcontractor login |
-| APIs | Auth.js endpoints and versioned application endpoints under `/api/v1` |
+| Company workspace       | `/workspace` for workspace selection/entry; `/workspace/[organizationId]` for a tenant and its explicit section routes                                                          |
+| Evidence upload         | `/upload/[token]` for a scoped external upload request; no subcontractor login                                                                                                  |
+| APIs                    | Auth.js endpoints and versioned application endpoints under `/api/v1`                                                                                                           |
 
 Organization sections include `/subcontractors`, `/workers`, `/team`, `/compliance` (requirements/checklists), `/requests`, `/documents`, `/documents/review`, `/documents/expiry` (expiry list and calendar view), `/reports`, `/training`, `/billing`, `/settings`, `/notifications` and `/profile`. Detail routes use stable record IDs (for example, `/workspace/[organizationId]/documents/[documentId]`). The current workspace path parameter is a MongoDB organization ID, not a human-readable slug. It selects a requested workspace but never proves access. If human-readable slugs are introduced later, server-side membership checks remain mandatory and existing links need a migration/redirect plan.
 
-Each protected page and API independently checks session, active organization membership, role and permission. Keep `/dev-preview/*` as development-only UI; it is not a production route or an authorization example.
+Each protected page and API independently checks session, active organization membership, role and permission.
 
 ## 7. Core records and lifecycle
 
@@ -114,14 +114,14 @@ Evidence statuses distinguish Missing, Requested, Awaiting Review, Accepted, Rej
 
 Milestone estimates below are inherited from the earlier delivery plan. CSV/Excel import is now V1 scope, so its source and attachment requirements may change Milestone 3 effort; confirm the estimate at the import gate before committing dates.
 
-| Milestone | Prior estimate |
-| --- | ---: |
-| M1 — Figma baseline | 1–1.5 weeks |
-| M2 — Platform/auth/tenant roles | 1.5–2 weeks |
-| M3 — Records/checklists/imports | 2–2.5 weeks; re-estimate after sample imports |
-| M4 — Documents/review/expiry/training | About 2 weeks |
-| M5 — Billing/reports/release | 1.5–2 weeks |
-| Overall programme | 8–10 weeks planned; earlier engineering estimate was about 304 hours, excluding design. Rebaseline after the import and integration gates. |
+| Milestone                             |                                                                                                                             Prior estimate |
+| ------------------------------------- | -----------------------------------------------------------------------------------------------------------------------------------------: |
+| M1 — Figma baseline                   |                                                                                                                                1–1.5 weeks |
+| M2 — Platform/auth/tenant roles       |                                                                                                                                1.5–2 weeks |
+| M3 — Records/checklists/imports       |                                                                                              2–2.5 weeks; re-estimate after sample imports |
+| M4 — Documents/review/expiry/training |                                                                                                                              About 2 weeks |
+| M5 — Billing/reports/release          |                                                                                                                                1.5–2 weeks |
+| Overall programme                     | 8–10 weeks planned; earlier engineering estimate was about 304 hours, excluding design. Rebaseline after the import and integration gates. |
 
 ### Milestone 1 — Approved product and Figma baseline
 
@@ -209,11 +209,11 @@ Milestone estimates below are inherited from the earlier delivery plan. CSV/Exce
 
 ## 9. Plan configuration baseline
 
-| Plan | Subcontractors | Workers | Staff accounts | V1 billing position |
-| --- | ---: | ---: | ---: | --- |
-| Starter | 10 | 50 | 2 | Stripe subscription; price to be approved before release |
-| Professional | 50 | 250 | 10 | Stripe subscription; price to be approved before release |
-| Enterprise | Custom | Custom | Custom | Contact/approved custom subscription configuration |
+| Plan         | Subcontractors | Workers | Staff accounts | V1 billing position                                      |
+| ------------ | -------------: | ------: | -------------: | -------------------------------------------------------- |
+| Starter      |             10 |      50 |              2 | Stripe subscription; price to be approved before release |
+| Professional |             50 |     250 |             10 | Stripe subscription; price to be approved before release |
+| Enterprise   |         Custom |  Custom |         Custom | Contact/approved custom subscription configuration       |
 
 Limits are confirmed as final for the current plan design. Store and enforce them from a central backend configuration source. V1 does not show plan editing controls in the platform admin UI. Discount values must also be centrally configurable; do not alter limits or discounts by editing multiple screens. Document the safe backend change and audit procedure before release.
 
@@ -247,5 +247,4 @@ The milestones and relevant clarification gates above are the project’s questi
 - [Developer Implementation Guide](./DEVELOPER_IMPLEMENTATION_GUIDE.md) is retained as historical domain/background material only. Where it conflicts with this document, this V1 Master Specification controls.
 - [Project Scope](./PROJECT_SCOPE.md) is a navigation pointer to this baseline; it is not a second scope authority.
 - [Client Clarifications and Scope Decisions](./CLIENT_CLARIFICATIONS_AND_SCOPE_DECISIONS.md) is retained as a record of the questionnaire/answers; current decisions and gates are maintained here.
-- [Milestone 2 Checklist](./MILESTONE_2_CHECKLIST.md) tracks implementation evidence for M2 and should use this specification's M2 scope.
-
+- [V1 Sign-off Checklist](./SIGN_OFF_CHECKLIST.md) is the single manual test and sign-off checklist for M1–M5. The [Milestone 2](./MILESTONE_2_CHECKLIST.md) and [Milestone 3](./MILESTONE_3_CHECKLIST.md) files are pointers retained for existing links.

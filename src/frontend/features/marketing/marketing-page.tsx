@@ -2,10 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ArrowRight,
-  ArrowUpRight,
   Check,
   ClipboardCheck,
   FileUp,
@@ -22,8 +21,8 @@ import {
   FileChartColumn,
   X,
 } from "lucide-react";
-import { ThemeToggle } from "@/frontend/components/shared/theme-toggle";
-import { WorkflowPreview } from "@/frontend/features/marketing/workflow-preview";
+// import { ThemeToggle } from "@/frontend/components/shared/theme-toggle";
+import { WorkflowIllustration } from "@/frontend/features/marketing/workflow-illustration";
 import { HowTimeline } from "@/frontend/features/marketing/how-timeline";
 import { Button } from "@/frontend/components/ui/button";
 import { Input } from "@/frontend/components/ui/input";
@@ -130,7 +129,7 @@ function PublicHeader({ active }: { active: string }) {
           ))}
         </nav>
         <div className="public-actions">
-          <ThemeToggle />
+          {/* <ThemeToggle /> */}
           <Link href="/login" className="public-login">
             Log in
           </Link>
@@ -190,7 +189,6 @@ function PublicFooter() {
           <span>Account</span>
           <Link href="/login">Log in</Link>
           <Link href="/signup">Sign up</Link>
-          {process.env.NODE_ENV !== "production" && <Link href="/dev-preview">Open dashboard</Link>}
         </div>
         <div>
           <span>Legal</span>
@@ -230,14 +228,18 @@ function HomePage() {
   return (
     <>
       <section className="hero-section">
-        <Image
+        <video
           className="hero-image"
-          src="/images/hero-construction.png"
-          alt="Construction workers checking project plans on site"
-          fill
-          priority
-          sizes="100vw"
-        />
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          poster="/images/hero-construction.png"
+          aria-hidden="true"
+        >
+          <source src="/videos/hero.mp4" type="video/mp4" />
+        </video>
         <div className="hero-shade" />
         <div className="hero-caption">
           <h1>Subcontractor compliance, made easy.</h1>
@@ -300,7 +302,7 @@ function HomePage() {
             to a recorded, human decision.
           </p>
         </div>
-        <WorkflowPreview />
+        <WorkflowIllustration />
       </section>
       <section className="public-section home-plans">
         <div>
@@ -330,10 +332,10 @@ function FeaturesPage() {
     <>
       <section className="mx-auto w-[calc(100%-40px)] max-w-[1192px] pt-14 pb-12 sm:w-[calc(100%-80px)]">
         <p className="eyebrow">Features</p>
-        <h1 className="max-w-[1020px] text-hero">
+        <h1 className="text-hero max-w-[1020px]">
           Document control built around the way construction teams actually work.
         </h1>
-        <p className="mt-5 text-body leading-6 text-[var(--muted)]">
+        <p className="text-body mt-5 leading-6 text-[var(--muted)]">
           Requests, evidence, review decisions and expiries in one workspace. Designed for
           contractor admins, reviewers and document controllers, not for a generic sales pipeline.
         </p>
@@ -358,10 +360,8 @@ function FeaturesPage() {
                 <span className="h-px flex-1 bg-[var(--border)]" />
                 <feature.icon size={16} aria-hidden="true" />
               </div>
-              <h2 className="text-section-title">
-                {feature.title}
-              </h2>
-              <p className="mt-3 max-w-[440px] text-body leading-5 text-[var(--muted)]">
+              <h2 className="text-section-title">{feature.title}</h2>
+              <p className="text-body mt-3 max-w-[440px] leading-5 text-[var(--muted)]">
                 {feature.description}
               </p>
             </div>
@@ -383,7 +383,7 @@ function FeaturesPage() {
             <h2 className="text-section-title">
               Company insurance is not a worker’s training certificate.
             </h2>
-            <p className="mt-4 text-body-small leading-5 text-[var(--muted)]">
+            <p className="text-body-small mt-4 leading-5 text-[var(--muted)]">
               ECOMPEE keeps company-level evidence and worker-level evidence separate, so a
               subcontractor’s insurance renewal never gets mixed up with an operative’s CSCS card.
             </p>
@@ -406,7 +406,9 @@ function FeaturesPage() {
                   <Check size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />
                   <div>
                     <h3 className="text-card-title font-semibold">{title}</h3>
-                    <p className="mt-1 text-metadata leading-4 text-[var(--muted)]">{description}</p>
+                    <p className="text-metadata mt-1 leading-4 text-[var(--muted)]">
+                      {description}
+                    </p>
                   </div>
                 </li>
               ))}
@@ -436,10 +438,8 @@ function HowItWorksPage() {
     <>
       <section className="mx-auto w-[calc(100%-40px)] max-w-[1192px] pt-14 pb-12 sm:w-[calc(100%-80px)]">
         <p className="eyebrow">How it works</p>
-        <h1 className="text-hero">
-          From “we still need that certificate” to a recorded decision.
-        </h1>
-        <p className="mt-5 text-body leading-6 text-[var(--muted)]">
+        <h1 className="text-hero">From “we still need that certificate” to a recorded decision.</h1>
+        <p className="text-body mt-5 leading-6 text-[var(--muted)]">
           Six steps, followed by the user’s scroll. No spreadsheets, no shared inbox, and no
           automatic claim that a document is compliant.
         </p>
@@ -448,7 +448,7 @@ function HowItWorksPage() {
       <section className="bg-[#05131f] py-16">
         <div className="mx-auto w-[calc(100%-40px)] max-w-[1052px] sm:w-[calc(100%-80px)]">
           <p className="eyebrow">Reminder schedule</p>
-          <h2 className="font-[family-name:var(--font-display)] text-section-title font-semibold tracking-[-0.04em]">
+          <h2 className="text-section-title font-[family-name:var(--font-display)] font-semibold tracking-[-0.04em]">
             The expiry date does not arrive as a surprise.
           </h2>
           <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -458,8 +458,8 @@ function HowItWorksPage() {
                 className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4"
               >
                 <h3 className="text-card-title font-semibold text-[var(--accent)]">{time}</h3>
-                <p className="mt-2 text-body-small">{label}</p>
-                <p className="mt-3 text-metadata leading-4 text-[var(--muted)]">
+                <p className="text-body-small mt-2">{label}</p>
+                <p className="text-metadata mt-3 leading-4 text-[var(--muted)]">
                   Dated documents only. No reminders for “No expiry”.
                 </p>
               </article>
@@ -470,10 +470,10 @@ function HowItWorksPage() {
       <section className="mx-auto w-[calc(100%-40px)] max-w-[1052px] py-16 sm:w-[calc(100%-80px)]">
         <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-[rgb(112_240_0_/_22%)] bg-[#0b2522] p-6">
           <div>
-            <h2 className="font-[family-name:var(--font-display)] text-section-title font-semibold tracking-[-0.04em]">
+            <h2 className="text-section-title font-[family-name:var(--font-display)] font-semibold tracking-[-0.04em]">
               See the workflow on your own trades.
             </h2>
-            <p className="mt-2 text-body-small text-[var(--muted)]">
+            <p className="text-body-small mt-2 text-[var(--muted)]">
               Request a demo and we will walk through a contractor workspace with realistic
               evidence.
             </p>
@@ -482,7 +482,7 @@ function HowItWorksPage() {
             Request a demo <ArrowRight size={15} />
           </BrandButton>
         </div>
-        <p className="mt-4 flex items-center gap-2 text-metadata text-[var(--muted)]">
+        <p className="text-metadata mt-4 flex items-center gap-2 text-[var(--muted)]">
           <ShieldCheck size={12} /> ECOMPEE tracks evidence and decisions. It does not certify legal
           compliance.
         </p>
@@ -541,10 +541,8 @@ function PricingCards({ compact = false }: { compact?: boolean }) {
       {!compact && (
         <div className="mx-auto max-w-[1192px]">
           <p className="eyebrow">Pricing</p>
-          <h1 className="text-hero">
-            Simple plans for contractor document control.
-          </h1>
-          <p className="mt-4 text-body leading-6 text-[var(--muted)]">
+          <h1 className="text-hero">Simple plans for contractor document control.</h1>
+          <p className="text-body mt-4 leading-6 text-[var(--muted)]">
             Start with the plan that fits the team. Prices are provisional display prices and plan
             settings remain configurable.
           </p>
@@ -555,7 +553,7 @@ function PricingCards({ compact = false }: { compact?: boolean }) {
           >
             <button
               className={cn(
-                "rounded-lg px-5 py-2.5 text-tab",
+                "text-tab rounded-lg px-5 py-2.5",
                 !annual ? "bg-[var(--accent)] text-[#061626]" : "text-[var(--muted)]",
               )}
               type="button"
@@ -566,7 +564,7 @@ function PricingCards({ compact = false }: { compact?: boolean }) {
             </button>
             <button
               className={cn(
-                "rounded-lg px-5 py-2.5 text-tab",
+                "text-tab rounded-lg px-5 py-2.5",
                 annual ? "bg-[var(--accent)] text-[#061626]" : "text-[var(--muted)]",
               )}
               type="button"
@@ -603,7 +601,7 @@ function PricingCards({ compact = false }: { compact?: boolean }) {
             )}
             <h2>{plan.name}</h2>
             {!compact && (
-              <span className="absolute top-5 right-5 rounded-full border border-[var(--border)] bg-[var(--surface-raised)] px-2 py-0.5 text-caption text-[var(--muted)] uppercase">
+              <span className="text-caption absolute top-5 right-5 rounded-full border border-[var(--border)] bg-[var(--surface-raised)] px-2 py-0.5 text-[var(--muted)] uppercase">
                 Provisional
               </span>
             )}
@@ -633,7 +631,7 @@ function PricingCards({ compact = false }: { compact?: boolean }) {
                   ))}
                 </ul>
                 {plan.monthly === "Contact us" && (
-                  <p className="mb-4 text-caption text-[var(--muted)]">
+                  <p className="text-caption mb-4 text-[var(--muted)]">
                     Quoted after a demo. No instant checkout.
                   </p>
                 )}
@@ -671,7 +669,7 @@ function PricingPage() {
       <PricingCards />
       <section className="bg-[#05131f] px-5 py-14">
         <div className="mx-auto max-w-[852px]">
-          <h2 className="mb-6 font-[family-name:var(--font-display)] text-section-title font-semibold tracking-[-0.04em]">
+          <h2 className="text-section-title mb-6 font-[family-name:var(--font-display)] font-semibold tracking-[-0.04em]">
             Questions, answered plainly.
           </h2>
           {[
@@ -696,14 +694,14 @@ function PricingPage() {
               key={question}
               className="group mb-2 rounded-xl border border-[var(--border)] bg-[var(--surface)]"
             >
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 text-body-small [&::-webkit-details-marker]:hidden">
+              <summary className="text-body-small flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 [&::-webkit-details-marker]:hidden">
                 {question}
                 <Plus
                   size={15}
                   className="shrink-0 text-[var(--accent)] transition-transform group-open:rotate-45 motion-reduce:transition-none"
                 />
               </summary>
-              <p className="px-4 pb-4 text-body-small leading-5 text-[var(--muted)]">{answer}</p>
+              <p className="text-body-small px-4 pb-4 leading-5 text-[var(--muted)]">{answer}</p>
             </details>
           ))}
         </div>
@@ -720,22 +718,6 @@ function PricingPage() {
 }
 
 function ContactPage() {
-  const [sent, setSent] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const nextErrors: Record<string, string> = {};
-    if (String(data.get("name") ?? "").trim().length < 2) nextErrors.name = "Enter your name.";
-    if (String(data.get("company") ?? "").trim().length < 2)
-      nextErrors.company = "Enter your company name.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(data.get("email") ?? "")))
-      nextErrors.email = "Enter a valid work email.";
-    if (data.get("consent") !== "on")
-      nextErrors.consent = "Consent is required before we can contact you.";
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length === 0) setSent(true);
-  }
   const fieldClass =
     "mt-2 h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-body font-normal normal-case tracking-normal text-[var(--foreground)]";
   const labelClass =
@@ -744,10 +726,8 @@ function ContactPage() {
     <div className="mx-auto w-[calc(100%-40px)] max-w-[1052px] pt-14 pb-20 sm:w-[calc(100%-80px)]">
       <section className="max-w-[600px]">
         <p className="eyebrow">Contact</p>
-        <h1 className="text-hero">
-          Request a demo of ECOMPEE.
-        </h1>
-        <p className="mt-5 text-body leading-6 text-[var(--muted)]">
+        <h1 className="text-hero">Request a demo of ECOMPEE.</h1>
+        <p className="text-body mt-5 leading-6 text-[var(--muted)]">
           Tell us a little about your contractor business and we will walk through requests,
           reviews, expiries and reporting with realistic evidence.
         </p>
@@ -756,18 +736,14 @@ function ContactPage() {
         <form
           id="demo"
           className="scroll-mt-24 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-7"
-          noValidate
-          onSubmit={submit}
         >
-          <h2 className="font-[family-name:var(--font-display)] text-card-title font-semibold">
-            {sent ? "Demo request previewed" : "Request a demo"}
+          <h2 className="text-card-title font-[family-name:var(--font-display)] font-semibold">
+            Request a demo
           </h2>
-          <p className="mt-2 text-body-small leading-5 text-[var(--muted)]">
-            {sent
-              ? "No message was sent or stored. This form is a preview."
-              : "Preview only: no details are sent or stored yet."}
+          <p className="text-body-small mt-2 leading-5 text-[var(--muted)]">
+            Demo enquiries are unavailable here while the contact service is disconnected.
           </p>
-          {!sent && (
+          <fieldset disabled className="mt-4 min-w-0 opacity-50">
             <>
               <div className="mt-5 grid gap-x-4 gap-y-4 sm:grid-cols-2">
                 <label className={labelClass}>
@@ -778,14 +754,7 @@ function ContactPage() {
                     autoComplete="name"
                     required
                     minLength={2}
-                    aria-invalid={!!errors.name}
-                    aria-describedby={errors.name ? "contact-name-error" : undefined}
                   />
-                  {errors.name && (
-                    <small id="contact-name-error" className="field-error" role="alert">
-                      {errors.name}
-                    </small>
-                  )}
                 </label>
                 <label className={labelClass}>
                   Company
@@ -794,14 +763,7 @@ function ContactPage() {
                     name="company"
                     autoComplete="organization"
                     required
-                    aria-invalid={!!errors.company}
-                    aria-describedby={errors.company ? "contact-company-error" : undefined}
                   />
-                  {errors.company && (
-                    <small id="contact-company-error" className="field-error" role="alert">
-                      {errors.company}
-                    </small>
-                  )}
                 </label>
                 <label className={labelClass}>
                   Work email
@@ -811,14 +773,7 @@ function ContactPage() {
                     type="email"
                     autoComplete="email"
                     required
-                    aria-invalid={!!errors.email}
-                    aria-describedby={errors.email ? "contact-email-error" : undefined}
                   />
-                  {errors.email && (
-                    <small id="contact-email-error" className="field-error" role="alert">
-                      {errors.email}
-                    </small>
-                  )}
                 </label>
                 <label className={labelClass}>
                   Phone
@@ -851,27 +806,20 @@ function ContactPage() {
                   />
                 </label>
               </div>
-              <label className="mt-4 flex items-start gap-2 text-body-small leading-5 text-[var(--muted)]">
+              <label className="text-body-small mt-4 flex items-start gap-2 leading-5 text-[var(--muted)]">
                 <input
                   className="mt-1 h-3.5 w-3.5 shrink-0 accent-[var(--accent)]"
                   type="checkbox"
                   name="consent"
                   required
-                  aria-invalid={!!errors.consent}
-                  aria-describedby={errors.consent ? "contact-consent-error" : undefined}
                 />
                 I consent to ECOMPEE using these details to respond to my demo request.
               </label>
-              {errors.consent && (
-                <small id="contact-consent-error" className="field-error" role="alert">
-                  {errors.consent}
-                </small>
-              )}
-              <Button type="submit" size="lg" className="mt-3">
+              <Button type="button" disabled size="lg" className="mt-3">
                 Request a demo <ArrowRight size={15} />
               </Button>
             </>
-          )}
+          </fieldset>
         </form>
         <aside className="grid gap-3">
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
@@ -885,7 +833,7 @@ function ContactPage() {
               ].map((item) => (
                 <li
                   key={item}
-                  className="flex items-center gap-3 py-2.5 text-body-small text-[var(--muted)]"
+                  className="text-body-small flex items-center gap-3 py-2.5 text-[var(--muted)]"
                 >
                   <Check size={14} className="shrink-0 text-[var(--accent)]" />
                   {item}
@@ -895,11 +843,11 @@ function ContactPage() {
           </div>
           <div className="rounded-xl border border-[rgb(112_240_0_/_18%)] bg-[#0b2522] p-4">
             <h2 className="text-card-title font-semibold">Already have a workspace?</h2>
-            <p className="mt-2 text-body-small text-[var(--muted)]">
+            <p className="text-body-small mt-2 text-[var(--muted)]">
               Sign in to continue with your contractor dashboard.
             </p>
             <Link
-              className="mt-2 inline-flex items-center gap-1 text-body-small font-semibold text-[var(--accent)]"
+              className="text-body-small mt-2 inline-flex items-center gap-1 font-semibold text-[var(--accent)]"
               href="/login"
             >
               Log in <ArrowRight size={13} />
@@ -925,30 +873,41 @@ function MarketingLayout({ active, children }: { active: string; children: React
 }
 
 export function MarketingHomePage() {
-  return <MarketingLayout active="/"><HomePage /></MarketingLayout>;
+  return (
+    <MarketingLayout active="/">
+      <HomePage />
+    </MarketingLayout>
+  );
 }
 
 export function MarketingFeaturesPage() {
-  return <MarketingLayout active="/features"><FeaturesPage /></MarketingLayout>;
+  return (
+    <MarketingLayout active="/features">
+      <FeaturesPage />
+    </MarketingLayout>
+  );
 }
 
 export function MarketingHowItWorksPage() {
-  return <MarketingLayout active="/how-it-works"><HowItWorksPage /></MarketingLayout>;
+  return (
+    <MarketingLayout active="/how-it-works">
+      <HowItWorksPage />
+    </MarketingLayout>
+  );
 }
 
 export function MarketingPricingPage() {
-  return <MarketingLayout active="/pricing"><PricingPage /></MarketingLayout>;
+  return (
+    <MarketingLayout active="/pricing">
+      <PricingPage />
+    </MarketingLayout>
+  );
 }
 
 export function MarketingContactPage() {
-  return <MarketingLayout active="/contact"><ContactPage /></MarketingLayout>;
-}
-
-export function PreviewLink() {
-  if (process.env.NODE_ENV === "production") return null;
   return (
-    <Link className="preview-link" href="/dev-preview">
-      Development preview <ArrowUpRight size={13} />
-    </Link>
+    <MarketingLayout active="/contact">
+      <ContactPage />
+    </MarketingLayout>
   );
 }

@@ -1,77 +1,39 @@
 # Dashboard routing
 
-The `src/app` tree is grouped by purpose without changing public URLs:
+The App Router file structure determines URLs. Parenthesized route groups organize related files without appearing in the URL.
 
 ```text
 src/app/
 ├── (marketing)/       # /, /features, /how-it-works, /pricing, /contact
-├── (auth)/            # /login, /signup, /forgot-password, /reset-password, /invite
-├── (external)/upload/ # /upload/[token]
-├── admin/             # Platform administration
-├── workspace/         # Organization selection and tenant dashboards
-├── api/               # Auth.js and versioned route handlers
-└── dev-preview/       # Development-only UI previews
+├── (auth)/            # /login, /signup, /verify, /invite, password flows
+├── (external)/upload/ # /upload/[token] placeholder
+├── admin/             # Platform administrator screens
+├── workspace/         # Workspace selection and organization routes
+├── api/               # Auth.js, health/readiness, and versioned Route Handlers
 ```
 
-Parenthesized route groups organize files but are not URL segments. The root layout
-owns shared document structure and providers. Marketing and auth components currently
-own their own presentation; group layouts should be introduced only when they have
-actual shared responsibilities. Keep group routes unique after removing group names.
+## Route handling pattern
 
-The application uses explicit Next.js App Router pages for each dashboard section.
-The pages call shared server-side dashboard components, which verify the active session
-and, for workspace pages, the organization membership before rendering. A URL or a
-hidden navigation item does not grant access. Business APIs must independently enforce
-their own permissions and tenant scoping.
+Most `/workspace/[organizationId]/...` pages are thin wrappers that pass the organization ID and path segments to `TenantDashboard` in `src/frontend/features/workspace/authenticated-dashboard.tsx`. The tenant layout also checks membership, loads the organization name, and mounts `WorkspaceStateProvider` and `WorkspaceShell`. `TenantDashboard` checks access again, rejects reviewer access to company-admin sections, and renders the shared `WorkspaceScreen` dispatcher. The duplicate layout/dashboard access check is present in the current implementation.
 
-## Platform administration
+`/workspace` resolves the current user's organizations and selects the sole organization or presents a workspace chooser. The organization ID in the URL is a requested tenant scope, never proof of access. Route guards do not replace authorization in each API operation.
 
-The dashboard is `/admin`. Main sections have their own folders under `src/app/admin`:
-`customers`, `users`, `requirements`, `subscriptions`, `document-status`, `settings`, `audit-logs`, and
-`profile`. Customer details use `/admin/customers/[customerId]`.
+Platform routes use the parallel `PlatformDashboard` server wrapper, which requires `platform_super_admin` and renders `AdminScreen` with a route segment. The dashboard and navigation are available; only `/admin/requirements` currently has connected data operations. Other platform panels show empty/unavailable states until their milestone APIs exist; they do not load customer sample records. `/admin/requirements` is connected: `AdminScreen` renders `AdminRequirements`, whose API uses `/api/v1/admin/requirements` to manage the platform starter requirement library.
 
-`/admin/requirements` is a V1 target route for the ECOMPEE-maintained starter requirement
-library and is delivered with the requirements module in Milestone 3. It is not yet present
-in the current route tree.
+## Current route groups
 
-Settings tabs use `/admin/settings` for General, and individual paths for
-`documents-reminders`, `notifications-email`, `uploads`, `plans-limits`,
-`security-authentication`, and `integrations`. `/admin/settings/general` also opens
-General. Unknown paths return Next.js's not-found page.
+### Platform administration
 
-## Organization workspaces
+`/admin` is the overview. Sections include customers and customer details, users, requirements, subscriptions, document status, audit logs, profile, and settings. Settings have explicit URLs for general, document reminders, integrations, email notifications, plans/limits, security/authentication, and uploads. The admin screen is shared across those route pages; only the requirements library currently has connected data operations.
 
-The entry point `/workspace` resolves the signed-in user and, when necessary, lets them
-select an organization. `/workspace/[organizationId]` is that organization's overview.
-Each sidebar section has an explicit page under the organization folder. Subcontractor,
-worker, document and request details use dynamic ID segments.
+### Organization workspaces
 
-Company Admin and Reviewer share the organization URL scheme; the authenticated
-membership determines the role. Reviewer accounts cannot open the company-management
-sections for subcontractors, training, team, billing, or settings. These route checks
-do not replace authorization in real business services or APIs.
+`/workspace/[organizationId]` is the organization overview. Explicit nested pages exist for subcontractors and details, workers and details, compliance, team, imports through the workspace UI, documents/review/expiry, requests, reports, billing, training, notifications, profile, and settings. The tenant layout supplies the shared shell; thin page wrappers supply path segments to the dispatcher.
 
-The organization ID in a workspace URL is only a selection, not proof of access.
-Membership and permissions must be checked server-side on each protected page and API
-request. The ID also supports accounts belonging to multiple organizations without a
-separate client-controlled active-tenant selection mechanism.
+Connected tenant API operations currently cover subcontractors, workers, evidence metadata, organization compliance requirement templates, team invitations/membership actions, and CSV/Excel imports. Document storage/review, public upload tokens, reports, billing, expiry notifications, and training booking are not connected end-to-end. Those navigation destinations render unavailable states. Check the feature service and matching Route Handler before assuming a visible screen persists data.
 
-The proposed `/contractor`, `/onboarding`, `/verify-email`, and
-`/accept-invitation` paths are not currently defined. Existing flows use `/workspace`,
-`/signup/verify`, and `/invite`; any later URL migration must update links and preserve
-working verification and invitation links where appropriate. Create pages for new
-features as they are implemented and confirmed, rather than creating placeholder routes.
+### External upload
 
-Dashboard data and actions currently use sample UI state. IDs and controls in the
-preview are not connected to production business records. Some screen content still
-shares the `AdminScreen` or `WorkspaceScreen` component; routes are separate even where
-their UI implementation is shared.
+`/upload/[token]` is a safe placeholder and does not validate a token, establish a session, or accept a file.
 
-Company Admin and Reviewer have distinct navigation and overview content. Sample
-workspace changes are held in memory while navigating within an organization and reset
-on refresh. On the Company Admin Team page, the separately labelled invitation form
-uses the real invitation API; the team table itself remains sample data.
-
-V1 scope, milestone acceptance and deferred-feature status are authoritative in
-[`V1_MASTER_SPECIFICATION.md`](./V1_MASTER_SPECIFICATION.md); this file describes route
-organization and the current implementation state.
+V1 scope and milestone status are authoritative in [V1_MASTER_SPECIFICATION.md](./V1_MASTER_SPECIFICATION.md); this file records current route organization and implementation state.

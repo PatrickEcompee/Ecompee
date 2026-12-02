@@ -35,23 +35,3 @@ test("protected workspace redirects unsigned visitors to login", async ({ page }
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 });
-
-test("empty preview review queue reports no mock documents", async ({ page }) => {
-  await page.goto("/dev-preview/contractor/documents/review");
-  await expect(page.getByRole("heading", { name: "Review queue", level: 1 })).toBeVisible();
-  await expect(page.getByText("No records found")).toBeVisible();
-});
-
-test("upload preview validates type and never reports a real transfer", async ({ page }) => {
-  await page.goto("/dev-preview/upload/ready");
-  await page.waitForLoadState("networkidle");
-  await expect(
-    page.getByRole("heading", { name: "Provide your requested document" }),
-  ).toBeVisible();
-  await page.locator('input[type="file"]').setInputFiles({
-    name: "proof.exe",
-    mimeType: "application/octet-stream",
-    buffer: Buffer.from("example"),
-  });
-  await expect(page.getByText("Choose a PDF, JPG or PNG file.")).toBeVisible();
-});

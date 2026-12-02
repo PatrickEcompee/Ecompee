@@ -19,7 +19,11 @@ export default async function TenantWorkspaceLayout({
   if (!access.allowed) {
     if (access.reason === "unauthenticated") redirect(pageRoutes.login);
     if (access.reason === "forbidden") notFound();
-    return <main role="alert" className="p-8">Workspace temporarily unavailable. Please try again.</main>;
+    return (
+      <main role="alert" className="p-8">
+        Workspace temporarily unavailable. Please try again.
+      </main>
+    );
   }
 
   const organization = await Organization.findOne({ _id: access.organizationId, status: "active" })

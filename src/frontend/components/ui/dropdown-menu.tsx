@@ -26,7 +26,7 @@ export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof 
   return (
     <Menu.Item
       className={cn(
-        "focus:bg-surface-raised cursor-default rounded-lg px-3 py-2 text-body outline-none",
+        "focus:bg-surface-raised text-body cursor-default rounded-lg px-3 py-2 outline-none",
         className,
       )}
       {...props}

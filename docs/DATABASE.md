@@ -8,6 +8,15 @@ TLS defaults on in production and for SRV connections. For a private local devel
 
 No database connection is attempted at application startup. Invoke `connectDatabase()` from a server service or the protected readiness route. This keeps the public liveness endpoint and initial page available without database credentials.
 
+## Current persistence code
+
+- `src/backend/database/mongoose.ts` owns connection setup and caching.
+- Mongoose models live with their domains: users and organizations under `src/backend/modules/users/` and `organizations/`; subcontractors, workers, compliance requirements, and imports under their matching module directories.
+- Subcontractor, worker, compliance, and import operations generally follow Route Handler -> service -> repository -> model. Authentication/session/workspace helpers still include direct model reads, so not every database path uses a repository layer yet.
+- Tenant records are scoped by the verified `organizationId` in service authorization and repository queries. Keep filters tenant-scoped for reads and writes; schema indexes are not a substitute for authorization.
+
+The current model definitions and indexes are the source for the implemented collections. `autoIndex` is disabled in production, so declared Mongoose indexes must be provisioned and verified through the approved operational procedure.
+
 ## Tenant data
 
 - Every tenant-owned model must include an indexed `organizationId` field.
@@ -23,7 +32,7 @@ No database connection is attempted at application startup. Invoke `connectDatab
 - `organizationmemberships` associates a user with an organization, contractor admin/reviewer role and active/invited/suspended state. A unique compound index prevents duplicate user memberships in the same organization.
 - Production `autoIndex` is disabled. Create and verify these indexes through the approved deployment/migration process before launch; do not assume schema declarations have already built them on a production database.
 - The bootstrap command creates the user email and unique Super Admin indexes explicitly before inserting the first platform account. The partial unique platform-role index prevents a race from creating two Super Admins.
-- Credentials sign-in requires an active user and, except for platform Super Admin, at least one active organization membership. Requests recheck active user and tenant membership server-side. Self-service signup, invitations and organization onboarding are not implemented yet.
+- Credentials sign-in requires an active user and, except for platform Super Admin, at least one active organization membership. Requests recheck active user and tenant membership server-side. Registration, verification, password reset, and invitation UI/API/backend flows exist for local use, but are unverified and disabled in production by the self-service availability guard. Do not treat those flows as production-ready onboarding.
 
 ## Transactions and backups
 

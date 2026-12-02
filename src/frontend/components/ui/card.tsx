@@ -11,5 +11,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn("text-foreground text-card-title font-semibold", className)} {...props} />;
+  return (
+    <h2 className={cn("text-foreground text-card-title font-semibold", className)} {...props} />
+  );
 }

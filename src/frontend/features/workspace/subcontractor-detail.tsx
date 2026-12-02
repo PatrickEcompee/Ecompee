@@ -1,13 +1,173 @@
 "use client";
 import Link from "next/link";
 import { Archive, GraduationCap, Pencil, Plus, Send } from "lucide-react";
-import { useMockWorkspace } from "@/frontend/features/workspace/workspace-state-provider";
+import { useWorkspaceState } from "@/frontend/features/workspace/workspace-state-provider";
 import { StatusBadge } from "@/frontend/features/workspace/data-grid";
 import { EmptyState } from "@/frontend/components/shared/empty-state";
-import type { MockSubcontractor } from "@/frontend/features/workspace/workspace-state";
-const dash = "-";
-const panel="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5";
-export function SubcontractorDetail({sub,basePath,onArchive,onEdit,onWorker,onRequest,onTraining,documentDataAvailable=true}: {sub:MockSubcontractor;basePath:string;onArchive:()=>void;onEdit:()=>void;onWorker:()=>void;onRequest:()=>void;onTraining:()=>void;documentDataAvailable?:boolean}) {
- const {state}=useMockWorkspace(); const workers=state.workers.filter(w=>w.companyId===sub.id && w.status==="Active");const companyDocs=state.documents.filter(d=>d.owner===sub.name);const workerDocs=state.documents.filter(d=>workers.some(w=>w.name===d.owner));const docs=[...companyDocs,...workerDocs];const missing=docs.filter(d=>["Missing","Requested"].includes(d.status)).length;const awaiting=docs.filter(d=>d.status==="Awaiting Review").length;const expiry=docs.find(d=>["Expiring","Expired"].includes(d.status));
- return <><Link href={`${basePath}/subcontractors`} className="mb-5 inline-block text-body-small text-[var(--muted)]">← Subcontractors</Link><div className="workspace-page-heading"><div><p className="eyebrow">{sub.trade.toUpperCase()} · {workers.length} LINKED WORKERS</p><h1>{sub.name}</h1><p>{sub.address || `${sub.contact} · ${sub.email}`}</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={onRequest} className="rounded-xl bg-[var(--accent)] px-4 py-3 text-body-small font-semibold text-[#061626]"><Send size={14} className="mr-2 inline"/>Request documents</button><button type="button" onClick={onEdit} className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3 text-body-small"><Pencil size={14} className="mr-2 inline"/>Edit</button><button type="button" onClick={onArchive} className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3 text-body-small"><Archive size={14} className="mr-2 inline"/>Archive</button><button type="button" onClick={onTraining} className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3 text-body-small"><GraduationCap size={14} className="mr-2 inline"/>Arrange training</button></div></div><div className="grid items-start gap-3 lg:grid-cols-[3fr_2fr]"><div className="space-y-3"><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Assigned requirements",documentDataAvailable?docs.length:dash],["Missing / outstanding",documentDataAvailable?missing:dash],["Awaiting review",documentDataAvailable?awaiting:dash],["Nearest expiry",documentDataAvailable?(expiry?.expiry ?? dash):dash]].map(([label,value])=><div key={label} className={`${panel} p-4`}><span className="block text-caption text-[var(--muted)] uppercase">{label}</span><strong className="mt-2 block text-page-title">{value}</strong></div>)}</div><section className={panel}><div className="flex items-center justify-between"><div><h2 className="text-card-title font-semibold">Workers</h2><p className="mt-2 text-body-small text-[var(--muted)]">Worker training and competency evidence stays separate from company insurance.</p></div><button type="button" onClick={onWorker} className="shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-body-small"><Plus size={14} className="mr-1 inline"/>Add worker</button></div><div className="mt-4 space-y-2">{workers.map(w=><Link key={w.id} href={`${basePath}/workers/${w.id}`} className="block rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-body-small">{w.name}<small className="mt-1 block text-metadata text-[var(--muted)]">{w.trade} · {w.role}</small></Link>)}{workers.length===0&&<EmptyState title="No workers linked" />}</div></section>{[["Company evidence","Insurance, certifications and records held at company level",companyDocs],["Worker evidence","Training and qualifications held against individual workers",workerDocs]].map(([title,description,items])=><section key={title as string} className={panel}><h2 className="text-card-title font-semibold">{title as string}</h2><p className="mt-2 text-body-small text-[var(--muted)]">{description as string}</p>{documentDataAvailable&&(items as typeof docs).map(doc=><Link key={doc.id} href={`${basePath}/documents/${doc.id}`} className="flex items-center justify-between gap-3 border-b border-[var(--border)]/50 py-3 text-body-small"><span>{doc.type}<small className="mt-1 block text-metadata text-[var(--muted)]">{doc.owner} · {doc.expiry}</small></span><StatusBadge status={doc.status}/></Link>)}{(items as typeof docs).length===0&&<EmptyState className="mt-4" title={documentDataAvailable?"No evidence found":"Document data unavailable"} description={documentDataAvailable?undefined:"Evidence records are not connected to this workspace yet."} />}</section>)}</div><div className="space-y-3"><section className={panel}><h2 className="text-card-title font-semibold">Contact</h2><p className="mt-4 text-body-small">{sub.contact}</p><p className="mt-2 text-body-small text-[var(--muted)]">{sub.email}</p>{sub.phone&&<p className="mt-2 text-body-small text-[var(--muted)]">{sub.phone}</p>}{sub.address&&<p className="mt-2 text-body-small text-[var(--muted)]">{sub.address}</p>}<p className="mt-4 text-body-small"><StatusBadge status={sub.status}/></p></section><section className={panel}><h2 className="text-card-title font-semibold">Notes</h2>{sub.notes?<p className="mt-3 text-body-small text-[var(--muted)]">{sub.notes}</p>:<EmptyState className="mt-3" title="No notes found" />}</section><section className={panel}><h2 className="text-card-title font-semibold">Request history</h2><EmptyState className="mt-3" title="No requests found" description="Request history will appear here." /></section><section className={panel}><h2 className="text-card-title font-semibold">Recent activity</h2>{state.activities.length===0&&<EmptyState className="mt-3" title="No activity recorded"/>}{state.activities.slice(0,3).map(a=><p key={a.id} className="mt-3 text-metadata text-[var(--muted)]"><span className="text-[var(--accent)]">●</span> {a.label}</p>)}</section></div></div></>;
+import type { WorkspaceSubcontractor } from "@/frontend/features/workspace/workspace-state";
+import { EvidenceMetadataPanel } from "@/frontend/features/workspace/evidence-metadata";
+const panel = "rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5";
+export function SubcontractorDetail({
+  sub,
+  basePath,
+  organizationId,
+  editable,
+  onArchive,
+  onEdit,
+  onWorker,
+}: {
+  sub: WorkspaceSubcontractor;
+  basePath: string;
+  organizationId: string;
+  editable: boolean;
+  onArchive: () => void;
+  onEdit: () => void;
+  onWorker: () => void;
+}) {
+  const { state } = useWorkspaceState();
+  const workers = state.workers.filter((w) => w.companyId === sub.id && w.status === "Active");
+  const unavailable = "—";
+  return (
+    <>
+      <Link
+        href={`${basePath}/subcontractors`}
+        className="text-body-small mb-5 inline-block text-[var(--muted)]"
+      >
+        ← Subcontractors
+      </Link>
+      <div className="workspace-page-heading">
+        <div>
+          <p className="eyebrow">
+            {sub.trade.toUpperCase()} · {workers.length} LINKED WORKERS
+          </p>
+          <h1>{sub.name}</h1>
+          <p>{sub.address || `${sub.contact} · ${sub.email}`}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled
+            title="Document request workflow is unavailable"
+            className="text-body-small rounded-xl bg-[var(--accent)] px-4 py-3 font-semibold text-[#061626] opacity-50"
+          >
+            <Send size={14} className="mr-2 inline" />
+            Request documents
+          </button>
+          <button
+            type="button"
+            onClick={onEdit}
+            className="text-body-small rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3"
+          >
+            <Pencil size={14} className="mr-2 inline" />
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={onArchive}
+            className="text-body-small rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3"
+          >
+            <Archive size={14} className="mr-2 inline" />
+            Archive
+          </button>
+          <button
+            type="button"
+            disabled
+            title="Training enquiry workflow is unavailable"
+            className="text-body-small rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3 opacity-50"
+          >
+            <GraduationCap size={14} className="mr-2 inline" />
+            Arrange training
+          </button>
+        </div>
+      </div>
+      <div className="grid items-start gap-3 lg:grid-cols-[3fr_2fr]">
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              ["Assigned requirements", unavailable],
+              ["Missing / outstanding", unavailable],
+              ["Awaiting review", unavailable],
+              ["Nearest expiry", unavailable],
+            ].map(([label, value]) => (
+              <div key={label} className={`${panel} p-4`}>
+                <span className="text-caption block text-[var(--muted)] uppercase">{label}</span>
+                <strong className="text-page-title mt-2 block">{value}</strong>
+              </div>
+            ))}
+          </div>
+          <section className={panel}>
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-card-title font-semibold">Workers</h2>
+                <p className="text-body-small mt-2 text-[var(--muted)]">
+                  Worker training and competency evidence stays separate from company insurance.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onWorker}
+                className="text-body-small shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2"
+              >
+                <Plus size={14} className="mr-1 inline" />
+                Add worker
+              </button>
+            </div>
+            <div className="mt-4 space-y-2">
+              {workers.map((w) => (
+                <Link
+                  key={w.id}
+                  href={`${basePath}/workers/${w.id}`}
+                  className="text-body-small block rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3"
+                >
+                  {w.name}
+                  <small className="text-metadata mt-1 block text-[var(--muted)]">
+                    {w.trade} · {w.role}
+                  </small>
+                </Link>
+              ))}
+              {workers.length === 0 && <EmptyState title="No workers linked" />}
+            </div>
+          </section>
+          <EvidenceMetadataPanel
+            organizationId={organizationId}
+            ownerType="company"
+            ownerId={sub.id}
+            subcontractorId={sub.id}
+            trade={sub.trade}
+            editable={editable && sub.status === "Active"}
+          />
+        </div>
+        <div className="space-y-3">
+          <section className={panel}>
+            <h2 className="text-card-title font-semibold">Contact</h2>
+            <p className="text-body-small mt-4">{sub.contact}</p>
+            <p className="text-body-small mt-2 text-[var(--muted)]">{sub.email}</p>
+            {sub.phone && <p className="text-body-small mt-2 text-[var(--muted)]">{sub.phone}</p>}
+            {sub.address && (
+              <p className="text-body-small mt-2 text-[var(--muted)]">{sub.address}</p>
+            )}
+            <p className="text-body-small mt-4">
+              <StatusBadge status={sub.status} />
+            </p>
+          </section>
+          <section className={panel}>
+            <h2 className="text-card-title font-semibold">Notes</h2>
+            {sub.notes ? (
+              <p className="text-body-small mt-3 text-[var(--muted)]">{sub.notes}</p>
+            ) : (
+              <EmptyState className="mt-3" title="No notes found" />
+            )}
+          </section>
+          <section className={panel}>
+            <h2 className="text-card-title font-semibold">Request history</h2>
+            <EmptyState
+              className="mt-3"
+              title="No requests found"
+              description="Request history will appear here."
+            />
+          </section>
+        </div>
+      </div>
+    </>
+  );
 }

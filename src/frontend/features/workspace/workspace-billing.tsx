@@ -10,7 +10,9 @@ export function WorkspaceBilling({ workspaceName }: { workspaceName?: string }) 
         <div>
           <p className="eyebrow">SUBSCRIPTION</p>
           <h1>Billing</h1>
-          <p>Subscription details and plan configuration for {workspaceName || "this workspace"}.</p>
+          <p>
+            Subscription details and plan configuration for {workspaceName || "this workspace"}.
+          </p>
         </div>
       </div>
       <EmptyState
@@ -18,11 +20,16 @@ export function WorkspaceBilling({ workspaceName }: { workspaceName?: string }) 
         description="Plan and payment information will appear here when billing is connected."
       />
       <section className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-        <span className="text-metadata tracking-[.12em] text-[var(--muted)]">NEED A MANAGED ROLLOUT?</span>
-        <p className="mt-4 text-body-small leading-5 text-[var(--muted)]">
+        <span className="text-metadata tracking-[.12em] text-[var(--muted)]">
+          NEED A MANAGED ROLLOUT?
+        </span>
+        <p className="text-body-small mt-4 leading-5 text-[var(--muted)]">
           Contact us to discuss a managed setup for multiple company workspaces.
         </p>
-        <Link href="/contact" className="mt-4 inline-block rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-2 text-body-small">
+        <Link
+          href="/contact"
+          className="text-body-small mt-4 inline-block rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-2"
+        >
           Request a demo ?
         </Link>
       </section>

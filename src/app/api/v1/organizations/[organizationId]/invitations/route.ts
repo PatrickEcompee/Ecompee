@@ -9,13 +9,20 @@ const schema = z.object({
   email: emailSchema,
   role: z.enum(["contractor_admin", "contractor_reviewer"]),
 });
-export async function GET(_request: Request, { params }: { params: Promise<{ organizationId: string }> }) {
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ organizationId: string }> },
+) {
   try {
     const result = await getTeam((await params).organizationId);
     if (!result.allowed) return tenantAccessErrorResponse(result);
     return apiSuccess({ members: result.members, invitations: result.invitations });
   } catch {
-    return apiError("SERVICE_UNAVAILABLE", "Team details are temporarily unavailable. Please try again.", 503);
+    return apiError(
+      "SERVICE_UNAVAILABLE",
+      "Team details are temporarily unavailable. Please try again.",
+      503,
+    );
   }
 }
 export async function POST(
@@ -39,8 +46,18 @@ export async function POST(
       parsed.data.role,
     );
     if (!result.allowed) {
-      if ("reason" in result && result.reason === "already_member") return apiError("VALIDATION_ERROR", "This person is already a member of this workspace.", 409);
-      if ("reason" in result && result.reason === "already_invited") return apiError("VALIDATION_ERROR", "An active invitation already exists for this email.", 409);
+      if ("reason" in result && result.reason === "already_member")
+        return apiError(
+          "VALIDATION_ERROR",
+          "This person is already a member of this workspace.",
+          409,
+        );
+      if ("reason" in result && result.reason === "already_invited")
+        return apiError(
+          "VALIDATION_ERROR",
+          "An active invitation already exists for this email.",
+          409,
+        );
       return tenantAccessErrorResponse(result)!;
     }
     return apiSuccess({ message: "Invitation sent." });

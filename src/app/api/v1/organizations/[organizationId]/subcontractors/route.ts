@@ -9,10 +9,16 @@ const querySchema = z.object({
   status: z.enum(["active", "archived"]).optional().default("active"),
 });
 
-export async function GET(request: Request, { params }: { params: Promise<{ organizationId: string }> }) {
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ organizationId: string }> },
+) {
   const { organizationId } = await params;
   const url = new URL(request.url);
-  const query = querySchema.safeParse({ search: url.searchParams.get("search") ?? "", status: url.searchParams.get("status") ?? "active" });
+  const query = querySchema.safeParse({
+    search: url.searchParams.get("search") ?? "",
+    status: url.searchParams.get("status") ?? "active",
+  });
   if (!query.success) return apiError("VALIDATION_ERROR", "Choose valid search filters.", 400);
   try {
     const result = await listSubcontractors(organizationId, query.data.search, query.data.status);
@@ -23,16 +29,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ orga
   }
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ organizationId: string }> }) {
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ organizationId: string }> },
+) {
   const { organizationId } = await params;
   let body: unknown;
-  try { body = await request.json(); } catch { return apiError("VALIDATION_ERROR", "Invalid request body.", 400); }
+  try {
+    body = await request.json();
+  } catch {
+    return apiError("VALIDATION_ERROR", "Invalid request body.", 400);
+  }
   const parsed = subcontractorInputSchema.safeParse(body);
-  if (!parsed.success) return apiError("VALIDATION_ERROR", "Enter valid subcontractor details.", 400);
+  if (!parsed.success)
+    return apiError("VALIDATION_ERROR", "Enter valid subcontractor details.", 400);
   try {
     const result = await createSubcontractor(organizationId, parsed.data);
     if (!result.allowed) {
-      if (result.reason === "duplicate") return apiError("CONFLICT", "A subcontractor with this company name already exists.", 409);
+      if (result.reason === "duplicate")
+        return apiError("CONFLICT", "A subcontractor with this company name already exists.", 409);
       return tenantAccessErrorResponse(result)!;
     }
     return apiSuccess({ subcontractor: result.record }, 201);

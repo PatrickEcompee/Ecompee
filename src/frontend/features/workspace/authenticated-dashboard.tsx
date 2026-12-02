@@ -11,7 +11,11 @@ export async function PlatformDashboard({ path }: { path: string[] }) {
   try {
     access = await requireSession();
   } catch {
-    return <main role="alert" className="p-8">Dashboard temporarily unavailable. Please try again.</main>;
+    return (
+      <main role="alert" className="p-8">
+        Dashboard temporarily unavailable. Please try again.
+      </main>
+    );
   }
   if (!access.authenticated) redirect(pageRoutes.login);
   if (access.user.platformRole !== "platform_super_admin") notFound();
@@ -30,7 +34,11 @@ export async function TenantDashboard({
   if (!access.allowed) {
     if (access.reason === "unauthenticated") redirect(pageRoutes.login);
     if (access.reason === "forbidden") notFound();
-    return <main role="alert" className="p-8">Workspace temporarily unavailable. Please try again.</main>;
+    return (
+      <main role="alert" className="p-8">
+        Workspace temporarily unavailable. Please try again.
+      </main>
+    );
   }
 
   const companyAdminSections = ["subcontractors", "training", "team", "billing", "settings"];
@@ -41,7 +49,10 @@ export async function TenantDashboard({
   const organization = await Organization.findOne({
     _id: access.organizationId,
     status: "active",
-  }).select("name").lean().exec();
+  })
+    .select("name")
+    .lean()
+    .exec();
   if (!organization) notFound();
   const session = await getCurrentSession();
   const role = access.role === "contractor_admin" ? "contractor" : "reviewer";

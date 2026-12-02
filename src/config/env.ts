@@ -4,7 +4,11 @@ import { parseServerEnv, serverEnvSchema, type ServerEnv } from "@/shared/valida
 
 export { parseServerEnv, type ServerEnv } from "@/shared/validations/env-schema";
 
-const databaseEnvSchema = serverEnvSchema.pick({ NODE_ENV: true, MONGODB_URI: true, MONGODB_TLS: true });
+const databaseEnvSchema = serverEnvSchema.pick({
+  NODE_ENV: true,
+  MONGODB_URI: true,
+  MONGODB_TLS: true,
+});
 
 export function getDatabaseEnv() {
   const result = databaseEnvSchema.safeParse(process.env);

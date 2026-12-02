@@ -10,6 +10,7 @@ const requirementSchema = new Schema(
       enum: ["Insurance", "Training", "Qualification", "Other record"],
       required: true,
     },
+    scope: { type: String, enum: ["company", "worker"], default: "company", required: true },
     noExpiry: { type: Boolean, default: false, required: true },
     renewalMonths: { type: Number, min: 1, max: 120 },
   },

@@ -1,6 +1,11 @@
 const segment = (value: string) => encodeURIComponent(value);
 
 export const apiRoutes = {
+  admin: {
+    requirementLibrary: "/api/v1/admin/requirements",
+    requirementTemplateById: (id: string) => `/api/v1/admin/requirements/${segment(id)}`,
+    requirementTemplate: (id: string) => `/api/v1/admin/requirements/${segment(id)}`,
+  },
   auth: {
     acceptInvitation: "/api/v1/auth/accept-invitation",
     resendVerification: "/api/v1/auth/resend-verification",
@@ -18,6 +23,8 @@ export const apiRoutes = {
       worker: (id: string) => `${base}/workers/${segment(id)}`,
       requirements: () => `${base}/compliance/requirements`,
       requirementTemplate: (id: string) => `${base}/compliance/requirements/${segment(id)}`,
+      evidence: (ownerType?: "company" | "worker", ownerId?: string) =>
+        withQuery(`${base}/evidence`, { ownerType, ownerId }),
       imports: () => `${base}/imports`,
       import: (id: string) => `${base}/imports/${segment(id)}`,
       confirmImport: (id: string) => `${base}/imports/${segment(id)}/confirm`,

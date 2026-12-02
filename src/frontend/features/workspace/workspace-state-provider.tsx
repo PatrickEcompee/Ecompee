@@ -2,21 +2,21 @@
 
 import { createContext, useContext, useReducer, type ReactNode } from "react";
 import {
-  initialMockWorkspace,
-  mockWorkspaceReducer,
-  type MockWorkspaceState,
+  initialWorkspaceState,
+  workspaceReducer,
+  type WorkspaceState,
   type WorkspaceAction,
 } from "./workspace-state";
 
 type WorkspaceStateContextValue = {
-  state: MockWorkspaceState;
+  state: WorkspaceState;
   dispatch: (action: WorkspaceAction) => void;
 };
 
 const WorkspaceStateContext = createContext<WorkspaceStateContextValue | null>(null);
 
 export function WorkspaceStateProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(mockWorkspaceReducer, initialMockWorkspace);
+  const [state, dispatch] = useReducer(workspaceReducer, initialWorkspaceState);
   return (
     <WorkspaceStateContext.Provider value={{ state, dispatch }}>
       {children}
@@ -29,6 +29,3 @@ export function useWorkspaceState() {
   if (!context) throw new Error("A workspace state provider is required.");
   return context;
 }
-
-export const useMockWorkspace = useWorkspaceState;
-

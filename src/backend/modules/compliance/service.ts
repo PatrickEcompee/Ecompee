@@ -3,7 +3,7 @@ import "server-only";
 import { Types } from "mongoose";
 import { requireSession } from "@/backend/auth/session";
 import { authorizeCurrentTenantAccess } from "@/backend/security/tenant-access";
-import { starterTemplates } from "./starter-templates";
+import * as platformLibraryRepository from "./platform-library-repository";
 import * as recordsRepository from "./repository";
 import { isDuplicateKeyError, normalizeName } from "@/backend/modules/shared/record-utils";
 import type { z } from "zod";
@@ -21,12 +21,13 @@ export async function listRequirementTemplates(organizationId: string) {
   if (!auth.authenticated) return { allowed: false as const, reason: "unauthenticated" as const };
   const tenantId = new Types.ObjectId(access.organizationId);
   if (access.role === "contractor_admin") {
-    for (const template of starterTemplates) {
+    const catalog = await platformLibraryRepository.ensurePlatformRequirementSeeds(auth.user.id);
+    for (const template of catalog) {
       try {
         await recordsRepository.ensureStarterTemplate(
           tenantId,
           template.trade,
-          normalizeName(template.trade),
+          template.normalizedTrade,
           template.requirements,
           auth.user.id,
         );
@@ -52,6 +53,7 @@ export async function listRequirementTemplates(organizationId: string) {
         id: requirement._id.toString(),
         name: requirement.name,
         type: requirement.type,
+        scope: requirement.scope,
         noExpiry: requirement.noExpiry,
         renewalMonths: requirement.renewalMonths,
       })),
@@ -105,7 +107,7 @@ export async function updateRequirementTemplate(
   const template = await recordsRepository.updateRequirementTemplateRecord(
     access.organizationId,
     templateId,
-    { requirements: input.requirements, updatedBy: auth.user.id },
+    { requirements: input.requirements, updatedBy: auth.user.id, isStarter: false },
   );
   if (!template) return { allowed: false as const, reason: "not_found" as const };
   return {
@@ -118,6 +120,7 @@ export async function updateRequirementTemplate(
         id: requirement._id.toString(),
         name: requirement.name,
         type: requirement.type,
+        scope: requirement.scope,
         noExpiry: requirement.noExpiry,
         renewalMonths: requirement.renewalMonths,
       })),

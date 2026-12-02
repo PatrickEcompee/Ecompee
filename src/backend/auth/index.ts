@@ -31,14 +31,23 @@ export const authOptions: NextAuthOptions = {
             const token = (await cookies()).get(VERIFICATION_LOGIN_COOKIE)?.value;
             if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
             user = await User.findOneAndUpdate(
-              { verificationLoginHash: createHash("sha256").update(token).digest("hex"), verificationLoginExpiresAt: { $gt: new Date() }, status: "active" },
+              {
+                verificationLoginHash: createHash("sha256").update(token).digest("hex"),
+                verificationLoginExpiresAt: { $gt: new Date() },
+                status: "active",
+              },
               { $unset: { verificationLoginHash: 1, verificationLoginExpiresAt: 1 } },
             ).exec();
           } else {
             const parsed = credentialsSchema.safeParse(credentials);
             if (!parsed.success) return null;
             user = await User.findOne({ email: parsed.data.email }).select("+passwordHash").exec();
-            if (!user || !user.passwordHash || !(await verifyPassword(parsed.data.password, user.passwordHash))) return null;
+            if (
+              !user ||
+              !user.passwordHash ||
+              !(await verifyPassword(parsed.data.password, user.passwordHash))
+            )
+              return null;
           }
 
           if (!user || user.status !== "active") return null;

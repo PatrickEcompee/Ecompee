@@ -2,7 +2,7 @@
 
 **Let's Make It Easy**
 
-ECOMPEE is a multi-tenant B2B platform for contractor compliance and document workflows, initially targeting the Irish construction industry. This repository contains one Next.js full-stack app and an independently run TypeScript worker. The marketing site and `/dev-preview` are presentation previews. Authentication, tenant-scoped subcontractor and worker records, compliance templates, team management, and imports have API-backed paths; other workspace areas remain unavailable until their backend workflows are built.
+ECOMPEE is a multi-tenant B2B platform for contractor compliance and document workflows, initially targeting the Irish construction industry. This repository contains one Next.js full-stack app and an independently run TypeScript worker. The marketing site is public; authentication, tenant-scoped subcontractor and worker records, evidence metadata, compliance templates, team management, and imports have API-backed paths. Other workspace areas remain unavailable until their backend workflows are built.
 
 ## Technology
 
@@ -11,8 +11,8 @@ Next.js App Router and Route Handlers, React, TypeScript, Tailwind CSS 4, shadcn
 ## Architecture
 
 - src/app: App Router UI, layouts and API routes.
-- src/frontend: reusable UI, features, centralized frontend services, API client, and isolated preview state.
-- src/backend: server authentication, database, security, integrations, and domain modules for subcontractors, workers, compliance, and imports.
+- src/frontend: reusable UI, features, centralized frontend services, API client, and workspace state.
+- src/backend: server authentication, database, security, integrations, and domain modules for subcontractors, workers, evidence metadata, compliance, and imports.
 - src/shared: browser-safe route builders, schemas, types, constants, and utilities.
 - src/workers: standalone scheduler and future jobs.
 - tests: unit/integration checks and Playwright end-to-end checks.
@@ -21,11 +21,11 @@ Next.js App Router and Route Handlers, React, TypeScript, Tailwind CSS 4, shadcn
 
 V1 scope, milestone deliverables and acceptance criteria are defined in [docs/V1_MASTER_SPECIFICATION.md](docs/V1_MASTER_SPECIFICATION.md). Deferred candidates are in [docs/POST_V1_PRE_V2_ROADMAP.md](docs/POST_V1_PRE_V2_ROADMAP.md). See docs/ARCHITECTURE.md for code boundaries and the [Figma reference](https://www.figma.com/design/1qns7uaLP7kUA8uUFLY1Hv/Ecompee?node-id=0-1). The file and frame inventory were accessible; detailed design context was inspected for Home, Features and Pricing. The Figma MCP limit prevented frame-by-frame inspection of all dashboard, auth and upload variants. See docs/FRONTEND_IMPLEMENTATION.md for the screen inventory, implementation status and design verification limits. The confirmed marketing tokens include dark navy (#061626), electric green (#70F000), Plus Jakarta Sans body text and Sora headings.
 
-## Frontend preview
+## Frontend routes
 
-Public pages: `/`, `/features`, `/how-it-works`, `/pricing`, `/contact`. `/login` signs in active users and redirects to `/workspace`. Local-development signup, email verification, password reset and staff invitation flows are implemented but not yet verified; they are disabled in production. See `docs/AUTH_MANUAL_CHECKS.md`. `/dev-preview` links to mock Company Admin, Reviewer and Super Admin role screens; these routes return 404 in production. Use `/dev-preview/upload/ready`, `/dev-preview/upload/expired` and `/dev-preview/upload/invalid` to inspect safe upload states. `/upload/[token]` intentionally requires backend token validation and cannot accept a file yet.
+Public pages: `/`, `/features`, `/how-it-works`, `/pricing` and `/contact`. `/login` signs in active users and redirects to `/workspace`. Local-development signup, email verification, password reset and staff invitation flows are implemented but not yet verified; they are disabled in production. See `docs/AUTH_MANUAL_CHECKS.md`. `/upload/[token]` intentionally requires backend token validation and cannot accept a file yet.
 
-Development-preview workspace actions use in-memory state and are not authorization controls. Production tenant layouts validate the active user and tenant membership. Subcontractors, workers, team, compliance templates, and imports have connected operations; the other tenant and platform-admin screens explicitly show that they are not connected. Document uploads and customer billing operations are not connected.
+The development application uses tenant-scoped APIs for subcontractor and worker records, team management, compliance templates and imports. Client state is used only to display API results and hold unsaved form edits. `/admin/requirements` manages the platform starter library through a Super Admin-only API; other platform-admin panels have no connected data operations yet. Document uploads and customer billing operations are not connected.
 
 ## Requirements and setup
 

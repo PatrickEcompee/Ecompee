@@ -5,7 +5,10 @@ import { selfServiceUnavailable } from "@/backend/auth/self-service-availability
 
 export const runtime = "nodejs";
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ organizationId: string; invitationId: string }> }) {
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ organizationId: string; invitationId: string }> },
+) {
   const unavailable = selfServiceUnavailable();
   if (unavailable) return unavailable;
   try {
@@ -14,6 +17,10 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     if (!result.allowed) return tenantAccessErrorResponse(result)!;
     return apiSuccess({ message: "Invitation revoked." });
   } catch {
-    return apiError("SERVICE_UNAVAILABLE", "Invitation could not be revoked. Please try again.", 503);
+    return apiError(
+      "SERVICE_UNAVAILABLE",
+      "Invitation could not be revoked. Please try again.",
+      503,
+    );
   }
 }

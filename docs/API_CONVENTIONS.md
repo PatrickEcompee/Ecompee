@@ -4,7 +4,7 @@
 
 - Put application REST endpoints under `/api/v1/<resource>` and use Next.js Route Handlers.
 - Keep route files small: validate the body/query with Zod, authenticate, authorize tenant access, call a backend service, and map the result to an HTTP response.
-- Cache Components is enabled in the retained Next.js 16 configuration; it uses the default Node.js runtime and rejects per-route `runtime` exports. Route Handlers using Mongoose, Auth.js, Nodemailer, Stripe or the S3-compatible SDK therefore omit a runtime export. Do not move those modules to an Edge runtime.
+- The current `next.config.ts` does not enable Cache Components. Most Route Handlers rely on Next.js's default Node.js runtime; some Auth.js, SMTP, team, and platform-admin handlers explicitly export `runtime = "nodejs"`. Keep database/provider handlers on Node.js and consult the matching Next.js 16 guide before changing runtime or caching configuration.
 - `GET /api/health` is public liveness and returns only service name, `ok` and a timestamp. `/api/internal/ready` checks MongoDB only after bearer-token verification; it returns a generic unavailable response on failure.
 
 ## Response shape

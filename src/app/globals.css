@@ -380,7 +380,11 @@ img {
   background: #081725;
 }
 .hero-image {
+  position: absolute;
+  inset: 0;
   z-index: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   object-position: 50% 46%;
 }
@@ -514,7 +518,7 @@ img {
 .section-heading {
   max-width: 700px;
 }
-.workflow-preview {
+.workflow-illustration {
   display: grid;
   grid-template-columns: 0.88fr 1.12fr;
   gap: 60px;
@@ -552,7 +556,7 @@ img {
   margin: 14px 0 8px;
   font-size: var(--type-metadata-size);
 }
-.select-mock,
+.selection-display,
 .worker-line {
   display: flex;
   align-items: center;
@@ -563,7 +567,7 @@ img {
   color: #d9e2e8;
   font-size: var(--type-metadata-size);
 }
-.select-mock span {
+.selection-display span {
   color: var(--accent);
 }
 .worker-line {
@@ -1166,14 +1170,6 @@ img {
   transform: translateX(-50%);
   white-space: nowrap;
 }
-.preview-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: var(--type-metadata-size);
-}
-
 /* Authentication frames */
 .auth-page {
   display: grid;
@@ -1285,7 +1281,7 @@ img {
 .auth-alternate a {
   color: var(--accent);
 }
-.auth-preview-note {
+.auth-access-note {
   margin: -2px 0 0;
   color: var(--muted);
   font-size: var(--type-caption-size);
@@ -1365,14 +1361,6 @@ img {
   background: rgb(112 240 0 / 11%);
   color: var(--accent);
 }
-.preview-notice {
-  margin: 24px 0;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  color: var(--muted);
-  font-size: var(--type-metadata-size);
-}
 .text-link {
   display: inline-flex;
   align-items: center;
@@ -1380,7 +1368,6 @@ img {
   font-size: var(--type-metadata-size);
 }
 
-/* Development workspace preview */
 .workspace-root {
   display: grid;
   min-height: 100vh;
@@ -1519,15 +1506,6 @@ img {
 .dashboard-sidebar-scroll::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--muted) 75%, transparent);
 }
-.preview-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 9px rgb(112 240 0 / 60%);
-}
 .workspace-main {
   min-width: 0;
 }
@@ -1605,23 +1583,6 @@ img {
   width: min(1500px, 100%);
   margin: auto;
   padding: 22px 30px 55px;
-}
-.preview-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 27px;
-  padding: 10px 12px;
-  border: 1px solid rgb(112 240 0 / 16%);
-  border-radius: 8px;
-  background: rgb(112 240 0 / 4%);
-  color: #b3c3ca;
-  font-size: var(--type-caption-size);
-}
-.preview-banner a {
-  margin-left: auto;
-  color: var(--accent);
-  white-space: nowrap;
 }
 .workspace-page-heading {
   display: flex;
@@ -2133,15 +2094,6 @@ img {
 .billing-current p {
   margin: 0;
 }
-.preview-plan-grid {
-  width: 100%;
-}
-.preview-plan-grid .plan-card {
-  min-height: 210px;
-}
-.preview-plan-grid .plan-card > button {
-  margin-top: auto;
-}
 .notice-panel {
   display: flex;
   align-items: center;
@@ -2228,25 +2180,12 @@ img {
   grid-template-columns: 1.2fr 0.8fr;
   gap: 15px;
 }
-.document-preview,
 .document-meta {
   min-width: 0;
   padding: 20px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
-}
-.document-preview {
-  display: grid;
-  min-height: 390px;
-  place-items: center;
-  background: repeating-linear-gradient(
-    45deg,
-    var(--surface),
-    var(--surface) 10px,
-    var(--surface-raised) 10px,
-    var(--surface-raised) 11px
-  );
 }
 .document-paper {
   display: grid;
@@ -2355,67 +2294,7 @@ img {
 .route-empty {
   min-height: 48vh;
 }
-.preview-chooser {
-  width: min(1000px, calc(100% - 40px));
-  min-height: 100vh;
-  margin: auto;
-  padding: 34px 0;
-}
-.preview-chooser-brand {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 90px;
-}
-.preview-chooser-brand img {
-  width: 155px;
-}
-.preview-chooser > h1 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--type-hero-size);
-  letter-spacing: -0.05em;
-}
-.chooser-intro {
-  max-width: 610px;
-  color: var(--muted);
-  font-size: var(--type-body-small-size);
-  line-height: 1.8;
-}
-.role-choice-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 15px;
-  margin-top: 35px;
-}
-.role-choice-card {
-  height: 100%;
-  transition:
-    transform 0.18s,
-    border-color 0.18s;
-}
-.role-choice-grid > a:hover .role-choice-card {
-  transform: translateY(-3px);
-  border-color: rgb(112 240 0 / 45%);
-}
-.role-choice-card h2 {
-  margin: 18px 0 8px;
-  font-family: var(--font-display);
-  font-size: var(--type-body-size);
-}
-.role-choice-card p {
-  min-height: 52px;
-  margin: 0 0 18px;
-  color: var(--muted);
-  font-size: var(--type-metadata-size);
-  line-height: 1.6;
-}
-.chooser-footnote {
-  margin-top: 26px;
-  color: var(--muted);
-  font-size: var(--type-caption-size);
-}
-.upload-preview-page {
+.upload-unavailable-page {
   display: grid;
   min-height: 100svh;
   place-content: center;
@@ -2548,7 +2427,7 @@ img {
     flex-wrap: wrap;
     gap: 13px 25px;
   }
-  .workflow-preview {
+  .workflow-illustration {
     gap: 30px;
   }
   .workspace-root {
@@ -2633,7 +2512,7 @@ img {
   .feature-card {
     min-height: unset;
   }
-  .workflow-preview {
+  .workflow-illustration {
     grid-template-columns: 1fr;
   }
   .workflow-card-wrap {
@@ -2789,16 +2668,6 @@ img {
   .workspace-content {
     padding: 14px 13px 36px;
   }
-  .preview-banner {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    margin-bottom: 20px;
-    font-size: var(--type-caption-size);
-    line-height: 1.5;
-  }
-  .preview-banner a {
-    margin-left: 15px;
-  }
   .workspace-page-heading {
     align-items: flex-start;
     flex-direction: column;
@@ -2876,18 +2745,6 @@ img {
   }
   .detail-metrics .metric-card > strong {
     font-size: var(--type-subheading-size);
-  }
-  .document-preview {
-    min-height: 330px;
-  }
-  .preview-chooser-brand {
-    margin-bottom: 65px;
-  }
-  .role-choice-grid {
-    grid-template-columns: 1fr;
-  }
-  .role-choice-card p {
-    min-height: auto;
   }
   .upload-card {
     padding: 26px 20px;

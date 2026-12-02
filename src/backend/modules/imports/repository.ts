@@ -64,6 +64,27 @@ export async function listImportJobs(organizationId: string) {
   }));
 }
 
+export async function listImportAuditEvents(organizationId: string) {
+  const events = await ImportAuditEvent.find({ organizationId })
+    .sort({ createdAt: -1 })
+    .limit(50)
+    .populate("actorId", "name email")
+    .lean()
+    .exec();
+  return events.map((event) => {
+    const actor = event.actorId as unknown as { name?: string; email?: string };
+    return {
+      id: event._id.toString(),
+      importId: event.importJobId.toString(),
+      actor: actor?.name || actor?.email || "Workspace member",
+      type: event.type,
+      action: event.action,
+      summary: event.summary as Record<string, unknown>,
+      createdAt: event.createdAt,
+    };
+  });
+}
+
 export async function completeStaffImport(
   organizationId: string,
   actorId: string,
@@ -168,6 +189,7 @@ export async function withImportTransaction<T>(
           RequirementTemplate.create([values], { session }),
         saveRequirementTemplate: async (template, userId) => {
           if (!template) return;
+          template.isStarter = false;
           template.updatedBy = new Types.ObjectId(userId);
           await template.save({ session });
         },

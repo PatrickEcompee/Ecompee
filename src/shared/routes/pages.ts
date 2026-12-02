@@ -5,5 +5,4 @@ export const pageRoutes = {
   workspaceForOrganization: (organizationId: string) => `/workspace/${segment(organizationId)}`,
   login: "/login",
   admin: "/admin",
-  devPreview: "/dev-preview",
 } as const;

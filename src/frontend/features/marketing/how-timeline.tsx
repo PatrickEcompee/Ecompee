@@ -92,17 +92,17 @@ export function HowTimeline() {
             className="absolute top-0 bottom-0 left-[21px] w-px bg-[var(--accent)] md:left-1/2"
           />
           <div
-            className={`z-10 col-start-1 row-start-1 mt-32 grid h-11 w-11 place-items-center rounded-full border border-[var(--border)] text-body-small font-semibold md:col-start-2 md:justify-self-center ${active === index ? "bg-[var(--accent)] text-[#061626]" : "bg-[var(--surface)] text-[var(--muted)]"}`}
+            className={`text-body-small z-10 col-start-1 row-start-1 mt-32 grid h-11 w-11 place-items-center rounded-full border border-[var(--border)] font-semibold md:col-start-2 md:justify-self-center ${active === index ? "bg-[var(--accent)] text-[#061626]" : "bg-[var(--surface)] text-[var(--muted)]"}`}
           >
             {String(index + 1).padStart(2, "0")}
           </div>
           <article
             className={`col-start-2 row-start-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition-opacity duration-200 motion-reduce:transition-none ${index % 2 === 0 ? "md:col-start-1" : "md:col-start-3"} ${active === index ? "opacity-100" : "opacity-70"}`}
           >
-            <h2 className="font-[family-name:var(--font-display)] text-subheading leading-snug font-semibold tracking-[-0.03em]">
+            <h2 className="text-subheading font-[family-name:var(--font-display)] leading-snug font-semibold tracking-[-0.03em]">
               {step.title}
             </h2>
-            <p className="mt-3 text-body-small leading-5 text-[var(--muted)]">{step.description}</p>
+            <p className="text-body-small mt-3 leading-5 text-[var(--muted)]">{step.description}</p>
             <Image
               src={step.image}
               alt={step.alt}

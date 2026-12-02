@@ -21,6 +21,15 @@ export type ImportHistory = {
   result?: { imported?: number; skipped?: number };
   createdAt: string;
 };
+export type ImportAuditEvent = {
+  id: string;
+  importId: string;
+  actor: string;
+  type: ImportType;
+  action: "previewed" | "confirmed";
+  summary: Record<string, unknown>;
+  createdAt: string;
+};
 export type ImportResult = {
   imported: number;
   skipped: number;
@@ -28,7 +37,7 @@ export type ImportResult = {
 };
 
 export async function listImports(organizationId: string) {
-  return apiRequest<{ imports: ImportHistory[] }>(
+  return apiRequest<{ imports: ImportHistory[]; audit: ImportAuditEvent[] }>(
     apiRoutes.organization(organizationId).imports(),
     { cache: "no-store" },
   );
