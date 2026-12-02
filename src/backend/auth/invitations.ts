@@ -9,6 +9,7 @@ import { sendTransactionalEmail } from "@/backend/integrations/email/mailer";
 import { hashPassword } from "@/backend/security/passwords";
 import { createActionToken, hashActionToken } from "@/backend/auth/action-token";
 import { getServerEnv } from "@/config/env";
+import { isDuplicateKeyError } from "@/backend/modules/shared/record-utils";
 import { registrationSchema } from "@/shared/validations/auth";
 import { Types } from "mongoose";
 

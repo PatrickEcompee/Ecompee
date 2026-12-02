@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Download, Filter, Search } from "lucide-react";
-import { useMockWorkspace } from "./mock-workspace-provider";
+import { useMockWorkspace } from "@/frontend/features/workspace/workspace-state-provider";
 import { EmptyState } from "@/frontend/components/shared/empty-state";
-import { StatusBadge } from "./data-grid";
+import { StatusBadge } from "@/frontend/features/workspace/data-grid";
 const field="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-body-small text-[var(--foreground)]";
 const caption="mb-1 block text-caption font-semibold tracking-[.1em] text-[var(--muted)] uppercase";
 export function ReportsOverview({basePath}:{basePath:string}) {

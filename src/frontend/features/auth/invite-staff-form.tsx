@@ -1,6 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { inviteTeamMember } from "@/frontend/features/workspace/services/team";
+import { inviteTeamMember } from "@/frontend/services/team";
 
 export function InviteStaffForm({ organizationId }: { organizationId: string }) {
   const [email, setEmail] = useState("");

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { archiveSubcontractor, updateSubcontractor } from "@/backend/modules/records/service";
+import { archiveSubcontractor, updateSubcontractor } from "@/backend/modules/subcontractors/service";
 import { tenantAccessErrorResponse } from "@/backend/security/tenant-access";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";
 import { subcontractorUpdateSchema } from "@/backend/modules/records/validation";

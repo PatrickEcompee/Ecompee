@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   initialMockWorkspace,
   mockWorkspaceReducer,
-} from "@/frontend/features/workspace/mock-data";
+} from "@/frontend/preview/mock-data";
 
 describe("frontend mock workspace state", () => {
   it("adds a subcontractor and updates activity without mutating the shared initial state", () => {
@@ -25,7 +25,21 @@ describe("frontend mock workspace state", () => {
   });
 
   it("records review outcomes, replacement reasons and a matching notice", () => {
-    const next = mockWorkspaceReducer(initialMockWorkspace, {
+    const state = {
+      ...initialMockWorkspace,
+      documents: [{
+        id: "doc-02",
+        name: "Insurance certificate",
+        owner: "Cedarline Roofing",
+        ownerType: "Company" as const,
+        type: "Public liability insurance",
+        uploaded: "Today",
+        expiry: "30 Jun 2027",
+        status: "Awaiting Review" as const,
+        filename: "insurance.pdf",
+      }],
+    };
+    const next = mockWorkspaceReducer(state, {
       type: "decide-document",
       id: "doc-02",
       status: "Rejected",

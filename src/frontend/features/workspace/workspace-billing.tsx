@@ -23,7 +23,7 @@ export function WorkspaceBilling({ workspaceName }: { workspaceName?: string }) 
           Contact us to discuss a managed setup for multiple company workspaces.
         </p>
         <Link href="/contact" className="mt-4 inline-block rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-2 text-body-small">
-          Request a demo →
+          Request a demo ?
         </Link>
       </section>
     </>

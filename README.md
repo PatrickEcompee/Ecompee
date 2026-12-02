@@ -2,18 +2,18 @@
 
 **Let's Make It Easy**
 
-ECOMPEE is a multi-tenant B2B platform for contractor compliance and document workflows, initially targeting the Irish construction industry. This repository contains one Next.js full-stack app and an independently run TypeScript worker. The public website and development-only role UI are frontend previews; customer workflows are not connected to backend business services.
+ECOMPEE is a multi-tenant B2B platform for contractor compliance and document workflows, initially targeting the Irish construction industry. This repository contains one Next.js full-stack app and an independently run TypeScript worker. The marketing site and `/dev-preview` are presentation previews. Authentication, tenant-scoped subcontractor and worker records, compliance templates, team management, and imports have API-backed paths; other workspace areas remain unavailable until their backend workflows are built.
 
 ## Technology
 
-Next.js App Router and Route Handlers, React, TypeScript, Tailwind CSS 4, shadcn/ui-compatible primitives, Lucide React, MongoDB/Mongoose, Auth.js, Zod, React Hook Form, Cloudflare R2 via the AWS S3 SDK, Stripe, Nodemailer/SMTP, Node-cron, Vitest and Playwright. Existing Next.js, React and Tailwind versions are retained. Production builds use Next.js's supported Webpack backend because the default Turbopack build worker hung on this Windows host; the development command retains Next.js's default bundler.
+Next.js App Router and Route Handlers, React, TypeScript, Tailwind CSS 4, shadcn/ui-compatible primitives, Lucide React, MongoDB/Mongoose, Auth.js, Zod, Cloudflare R2 via the AWS S3 SDK, Stripe, Nodemailer/SMTP, Node-cron, Vitest and Playwright. Existing Next.js, React and Tailwind versions are retained. Forms currently use React state and native form/FormData APIs; React Hook Form is not installed. Production builds use Next.js's supported Webpack backend because the default Turbopack build worker hung on this Windows host; the development command retains Next.js's default bundler.
 
 ## Architecture
 
 - src/app: App Router UI, layouts and API routes.
-- src/frontend: reusable client/UI components and frontend services.
-- src/backend: server-only authentication, database, security, integrations and future business modules.
-- src/shared: environment schemas, types, constants and utilities safe for shared imports.
+- src/frontend: reusable UI, features, centralized frontend services, API client, and isolated preview state.
+- src/backend: server authentication, database, security, integrations, and domain modules for subcontractors, workers, compliance, and imports.
+- src/shared: browser-safe route builders, schemas, types, constants, and utilities.
 - src/workers: standalone scheduler and future jobs.
 - tests: unit/integration checks and Playwright end-to-end checks.
 - deployment: Nginx and PM2 starting configurations.
@@ -25,7 +25,7 @@ V1 scope, milestone deliverables and acceptance criteria are defined in [docs/V1
 
 Public pages: `/`, `/features`, `/how-it-works`, `/pricing`, `/contact`. `/login` signs in active users and redirects to `/workspace`. Local-development signup, email verification, password reset and staff invitation flows are implemented but not yet verified; they are disabled in production. See `docs/AUTH_MANUAL_CHECKS.md`. `/dev-preview` links to mock Company Admin, Reviewer and Super Admin role screens; these routes return 404 in production. Use `/dev-preview/upload/ready`, `/dev-preview/upload/expired` and `/dev-preview/upload/invalid` to inspect safe upload states. `/upload/[token]` intentionally requires backend token validation and cannot accept a file yet.
 
-Development-preview workspace actions use in-memory examples and are not authorization controls. The separate protected workspace entry validates the active user and tenant membership; in local development it also offers a company-admin staff invitation form. Business modules, document uploads and payments are not connected.
+Development-preview workspace actions use in-memory state and are not authorization controls. Production tenant layouts validate the active user and tenant membership. Subcontractors, workers, team, compliance templates, and imports have connected operations; the other tenant and platform-admin screens explicitly show that they are not connected. Document uploads and customer billing operations are not connected.
 
 ## Requirements and setup
 

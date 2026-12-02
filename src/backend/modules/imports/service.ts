@@ -7,7 +7,7 @@ import * as importsRepository from "@/backend/modules/imports/repository";
 import { parseImportFile } from "@/backend/modules/imports/parse-file";
 import type { ImportType } from "@/backend/modules/imports/import-types";
 import { subcontractorInputSchema, workerInputSchema, requirementSchema } from "@/backend/modules/records/validation";
-import { listRequirementTemplates } from "@/backend/modules/records/service";
+import { listRequirementTemplates } from "@/backend/modules/compliance/service";
 import { z } from "zod";
 
 const staffRowSchema = z.object({

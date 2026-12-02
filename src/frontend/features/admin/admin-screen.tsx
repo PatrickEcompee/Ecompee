@@ -321,18 +321,19 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
   );
   const orgRows = filtered.map((org) => [
     <Link
+      key={`${org[0]}-name`}
       className="font-semibold text-[var(--foreground)]"
       href={`/admin/customers/${organizations.indexOf(org) + 1}`}
     >
       {org[0]}
       <small className="mt-1 block font-normal text-[var(--muted)]">{org[1]}</small>
     </Link>,
-    <Tag value={org[2]} />,
+    <Tag key={`${org[0]}-account`} value={org[2]} />,
     org[3],
-    <Tag value={org[4]} />,
+    <Tag key={`${org[0]}-subscription`} value={org[4]} />,
     org[5],
     org[6],
-    <ChevronRight size={14} />,
+    <ChevronRight key={`${org[0]}-open`} size={14} />,
   ]);
   const ranges = ["30 days", "90 days", "12 months"];
   const unavailableAction = () => setNotice("This control is not connected yet.");
@@ -359,16 +360,16 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
         </Heading>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
-            ["Organisations", "0", "Every customer account"],
-            ["Active", "0", "Paying or contracted"],
-            ["Inactive", "0", "Trial or suspended"],
-            ["Users", "0", "Across all organisations"],
-            ["Active subscriptions", "0", "Current subscriptions"],
-            ["Subcontractors", "0", "Across all workspaces"],
-            ["Workers", "0", "Across all workspaces"],
-            ["Awaiting review", "0", "Aggregate evidence count"],
-          ].map(([n, v, d], i) => (
-            <Metric key={n} name={n} value={v} detail={d} featured={i === 0} />
+            ["Organisations", "—", "Platform data not connected"],
+            ["Active", "—", "Platform data not connected"],
+            ["Inactive", "—", "Platform data not connected"],
+            ["Users", "—", "Platform data not connected"],
+            ["Active subscriptions", "—", "Platform data not connected"],
+            ["Subcontractors", "—", "Platform data not connected"],
+            ["Workers", "—", "Platform data not connected"],
+            ["Awaiting review", "—", "Platform data not connected"],
+          ].map(([n, v, d]) => (
+            <Metric key={n} name={n} value={v} detail={d} featured={n === "Organisations"} />
           ))}
         </div>
         <div className="mt-4 grid gap-3 lg:grid-cols-2">
@@ -394,12 +395,12 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
             subtitle="Aggregate counts only — customer evidence remains in its workspace."
           >
             {[
-              ["Awaiting Review", 0],
-              ["Missing", 0],
-              ["Expiring Soon", 0],
-              ["Expired", 0],
-              ["Accepted", 0],
-              ["Rejected", 0],
+              ["Awaiting Review", "—"],
+              ["Missing", "—"],
+              ["Expiring Soon", "—"],
+              ["Expired", "—"],
+              ["Accepted", "—"],
+              ["Rejected", "—"],
             ].map(([l, v]) => (
               <div key={l} className="mt-3 text-body-small">
                 <div className="flex justify-between">
@@ -409,7 +410,7 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
                 <div className="mt-2 h-1.5 rounded bg-[var(--border)]">
                   <div
                     className="h-full rounded bg-[var(--accent)]"
-                    style={{ width: `${Number(v) * 2.9}%` }}
+                    style={{ width: `${v === "—" ? 0 : Number(v) * 2.9}%` }}
                   />
                 </div>
               </div>
@@ -419,13 +420,13 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
             title="Upcoming expiries"
             subtitle="Dated evidence approaching renewal across customer workspaces."
           >
-            {["Next 30 days", "31–60 days", "61–90 days"].map((x, i) => (
+            {["Next 30 days", "31–60 days", "61–90 days"].map((x) => (
               <div
                 key={x}
                 className="mt-3 flex justify-between rounded-xl bg-[var(--surface-raised)] p-3 text-body-small"
               >
                 <span>{x}</span>
-                <strong>0</strong>
+                <strong>—</strong>
               </div>
             ))}
           </Panel>
@@ -458,8 +459,8 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
             ["Users", selected[5]],
-            ["Subcontractors", "0"],
-            ["Workers", "0"],
+            ["Subcontractors", "—"],
+            ["Workers", "—"],
             ["Plan", selected[3]],
           ].map(([a, b]) => (
             <Metric key={a} name={a} value={b} />
@@ -576,7 +577,7 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
           <div className="mt-3 flex flex-wrap gap-2">{["All", "Active", "Trialing", "Past due", "Canceled"].map((x) => <button key={x} onClick={() => setSubscriptionFilter(x)} className={`rounded-full px-3 py-2 text-filter ${x === subscriptionFilter ? "bg-[var(--accent)] text-[#061626]" : "bg-[var(--surface-raised)] text-[var(--muted)]"}`}>{x}</button>)}</div>
           <Table
             columns={["Organisation", "Plan", "Subscription", "Renewal", "Account"]}
-            rows={organizations.filter((o) => subscriptionFilter === "All" || o[4] === subscriptionFilter).map((o) => [<Link className="text-[var(--foreground)]" href={`/admin/customers/${organizations.indexOf(o) + 1}`}>{o[0]} →</Link>, <select aria-label={`Plan for ${o[0]}`} className={input} defaultValue={o[3]}>{["Starter", "Professional", "Enterprise"].map((x) => <option key={x}>{x}</option>)}</select>, <select aria-label={`Subscription for ${o[0]}`} className={input} defaultValue={o[4]}>{["Active", "Trialing", "Past due", "Canceled"].map((x) => <option key={x}>{x}</option>)}</select>, o[6], <Tag value={o[2]} />])}
+            rows={organizations.filter((o) => subscriptionFilter === "All" || o[4] === subscriptionFilter).map((o) => [<Link key={o[0]} className="text-[var(--foreground)]" href={`/admin/customers/${organizations.indexOf(o) + 1}`}>{o[0]} →</Link>, <select key={`${o[0]}-plan`} aria-label={`Plan for ${o[0]}`} className={input} defaultValue={o[3]}>{["Starter", "Professional", "Enterprise"].map((x) => <option key={x}>{x}</option>)}</select>, <select key={`${o[0]}-subscription`} aria-label={`Subscription for ${o[0]}`} className={input} defaultValue={o[4]}>{["Active", "Trialing", "Past due", "Canceled"].map((x) => <option key={x}>{x}</option>)}</select>, o[6], <Tag key={`${o[0]}-account`} value={o[2]} />])}
           />
         </Panel>
       </>
@@ -803,3 +804,5 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
     </div>
   );
 }
+
+

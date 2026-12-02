@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   pendingFindById: vi.fn(),
   pendingUpdateOne: vi.fn(),
   pendingDeleteOne: vi.fn(),
+  pendingCollectionUpdateOne: vi.fn(),
+  pendingCollectionFindOne: vi.fn(),
   userUpdateOne: vi.fn(),
   userExists: vi.fn(),
   organizationUpdateOne: vi.fn(),
@@ -29,6 +31,10 @@ vi.mock("@/backend/modules/users/models/pending-registration", () => ({
     findById: mocks.pendingFindById,
     updateOne: mocks.pendingUpdateOne,
     deleteOne: mocks.pendingDeleteOne,
+    collection: {
+      updateOne: mocks.pendingCollectionUpdateOne,
+      findOne: mocks.pendingCollectionFindOne,
+    },
   },
 }));
 vi.mock("@/backend/modules/users/models/user", () => ({
@@ -50,7 +56,7 @@ vi.mock("@/backend/modules/organizations/models/membership", () => ({
   },
 }));
 
-import { verifyRegistration } from "@/backend/auth/registration";
+import { RegistrationProvisioningError, verifyRegistration } from "@/backend/auth/registration";
 
 const AUTH_SECRET = "test-auth-secret-for-registration";
 const EMAIL = "builder@example.ie";
@@ -84,6 +90,8 @@ function makePending(code: string, includeProvisioningIds = true) {
 
 function mockSuccessfulWrites() {
   const writeResult = () => ({ exec: vi.fn().mockResolvedValue({ matchedCount: 1 }) });
+  mocks.pendingUpdateOne.mockImplementation(writeResult);
+  mocks.pendingCollectionUpdateOne.mockResolvedValue({ matchedCount: 1 });
   mocks.userUpdateOne.mockImplementation(writeResult);
   mocks.organizationUpdateOne.mockImplementation(writeResult);
   mocks.membershipUpdateOne.mockImplementation(writeResult);
@@ -98,6 +106,7 @@ describe("verifyRegistration", () => {
     mocks.userExists.mockResolvedValue(null);
     mocks.organizationExists.mockResolvedValue(null);
     mocks.membershipExists.mockResolvedValue(null);
+    mocks.pendingCollectionFindOne.mockResolvedValue(null);
     mockSuccessfulWrites();
   });
 
@@ -121,9 +130,12 @@ describe("verifyRegistration", () => {
       exec: vi.fn().mockRejectedValue(new Error("temporary database failure")),
     }));
 
-    await expect(verifyRegistration(SESSION_TOKEN, CODE)).rejects.toThrow(
-      "temporary database failure",
-    );
+    const failure = verifyRegistration(SESSION_TOKEN, CODE);
+    await expect(failure).rejects.toBeInstanceOf(RegistrationProvisioningError);
+    await expect(failure).rejects.toMatchObject({
+      reason: "organization_write",
+      cause: expect.objectContaining({ message: "temporary database failure" }),
+    });
     expect(mocks.pendingDeleteOne).not.toHaveBeenCalled();
     expect(mocks.membershipUpdateOne).not.toHaveBeenCalled();
 
@@ -140,24 +152,21 @@ describe("verifyRegistration", () => {
   it("persists stable provisioning IDs for pending registrations created by older versions", async () => {
     const pending = makePending(CODE, false);
     mocks.pendingFindOneAndUpdate.mockReturnValue(makeQuery(pending));
-    mocks.pendingUpdateOne.mockImplementation(() => ({
-      exec: vi.fn().mockResolvedValue({ matchedCount: 1 }),
-    }));
-    mocks.pendingFindById.mockImplementation(() => {
-      const userId = mocks.pendingUpdateOne.mock.calls[0][1].$set.userId;
-      const organizationId = mocks.pendingUpdateOne.mock.calls[1][1].$set.organizationId;
-      return makeQuery({ userId, organizationId });
+    mocks.pendingCollectionFindOne.mockImplementation(() => {
+      const userId = mocks.pendingCollectionUpdateOne.mock.calls[0][1].$set.userId;
+      const organizationId = mocks.pendingCollectionUpdateOne.mock.calls[1][1].$set.organizationId;
+      return { userId, organizationId };
     });
 
     const result = await verifyRegistration(SESSION_TOKEN, CODE);
 
     expect(result.status).toBe("verified");
-    expect(mocks.pendingUpdateOne).toHaveBeenCalledTimes(2);
+    expect(mocks.pendingCollectionUpdateOne).toHaveBeenCalledTimes(2);
     expect(mocks.userUpdateOne.mock.calls[0][0]._id).toBe(
-      mocks.pendingUpdateOne.mock.calls[0][1].$set.userId,
+      mocks.pendingCollectionUpdateOne.mock.calls[0][1].$set.userId,
     );
     expect(mocks.organizationUpdateOne.mock.calls[0][0]._id).toBe(
-      mocks.pendingUpdateOne.mock.calls[1][1].$set.organizationId,
+      mocks.pendingCollectionUpdateOne.mock.calls[1][1].$set.organizationId,
     );
   });
 

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -28,8 +28,6 @@ import { HowTimeline } from "@/frontend/features/marketing/how-timeline";
 import { Button } from "@/frontend/components/ui/button";
 import { Input } from "@/frontend/components/ui/input";
 import { cn } from "@/shared/utils/cn";
-
-type MarketingPageName = "home" | "features" | "how" | "pricing" | "contact";
 
 const links = [
   ["Home", "/"],
@@ -916,27 +914,34 @@ function ContactPage() {
     </div>
   );
 }
-export function MarketingPage({ page }: { page: MarketingPageName }) {
-  const active = page === "how" ? "/how-it-works" : page === "home" ? "/" : `/${page}`;
+function MarketingLayout({ active, children }: { active: string; children: ReactNode }) {
   return (
     <div className="marketing-site">
       <PublicHeader active={active} />
-      <main>
-        {page === "home" ? (
-          <HomePage />
-        ) : page === "features" ? (
-          <FeaturesPage />
-        ) : page === "how" ? (
-          <HowItWorksPage />
-        ) : page === "pricing" ? (
-          <PricingPage />
-        ) : (
-          <ContactPage />
-        )}
-      </main>
+      <main>{children}</main>
       <PublicFooter />
     </div>
   );
+}
+
+export function MarketingHomePage() {
+  return <MarketingLayout active="/"><HomePage /></MarketingLayout>;
+}
+
+export function MarketingFeaturesPage() {
+  return <MarketingLayout active="/features"><FeaturesPage /></MarketingLayout>;
+}
+
+export function MarketingHowItWorksPage() {
+  return <MarketingLayout active="/how-it-works"><HowItWorksPage /></MarketingLayout>;
+}
+
+export function MarketingPricingPage() {
+  return <MarketingLayout active="/pricing"><PricingPage /></MarketingLayout>;
+}
+
+export function MarketingContactPage() {
+  return <MarketingLayout active="/contact"><ContactPage /></MarketingLayout>;
 }
 
 export function PreviewLink() {

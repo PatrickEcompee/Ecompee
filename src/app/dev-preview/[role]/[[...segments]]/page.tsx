@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { WorkspaceShell } from "@/frontend/features/workspace/workspace-shell";
+import { PreviewWorkspaceShell } from "@/frontend/preview/preview-workspace-shell";
 import { WorkspaceScreen } from "@/frontend/features/workspace/workspace-screen";
 
 type Role = "contractor" | "reviewer" | "admin";
@@ -16,8 +16,8 @@ export default async function PreviewRolePage({
   const selectedRole = role as Role;
   const path = segments ?? [];
   return (
-    <WorkspaceShell role={selectedRole} path={path}>
+    <PreviewWorkspaceShell role={selectedRole} path={path}>
       <WorkspaceScreen role={selectedRole} path={path} />
-    </WorkspaceShell>
+    </PreviewWorkspaceShell>
   );
 }

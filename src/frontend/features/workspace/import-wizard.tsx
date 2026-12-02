@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Download, Upload } from "lucide-react";
 import { Button } from "@/frontend/components/ui/button";
-import { confirmImport, downloadImportTemplate, listImports, previewImport, type ImportHistory, type ImportPreview, type ImportResult, type ImportType } from "@/frontend/features/workspace/services/imports";
+import { confirmImport, downloadImportTemplate, listImports, previewImport, type ImportHistory, type ImportPreview, type ImportResult, type ImportType } from "@/frontend/services/imports";
 
 const importLabels: Record<ImportType, string> = {
   subcontractors: "Subcontractors",
@@ -89,7 +89,7 @@ export function ImportWizard({ organizationId, initialType, onComplete }: { orga
       <form onSubmit={prepare} className="space-y-4">
         {field("Completed template file", <input type="file" accept=".csv,.xlsx" onChange={(event) => { setFile(event.target.files?.[0] ?? null); setPreview(null); }} disabled={busy} className="mt-2 block w-full text-body-small file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--surface-raised)] file:px-3 file:py-2" />)}
         <p className="text-metadata text-[var(--muted)]">Up to 10 MiB and 5,000 rows. ECOMPEE CSV/XLSX templates only. Duplicates are skipped; validation errors block the import.</p>
-        <div className="dialog-actions"><Button type="submit" disabled={!file || busy}><Upload size={14}/> {busy ? "Preparing preview…" : "Preview import"}</Button></div>
+        <div className="dialog-actions"><Button type="submit" disabled={!file || busy}><Upload size={14}/> {busy ? "Preparing preview?" : "Preview import"}</Button></div>
       </form>
       {preview && <section className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4" aria-live="polite">
         <div><h3 className="font-semibold">Preview · {preview.filename}</h3><p className="mt-1 text-body-small text-[var(--muted)]">{preview.rowCount} rows · {preview.validRows} ready · {preview.duplicateRows.length} duplicates skipped · {preview.errorRows.length} errors</p></div>

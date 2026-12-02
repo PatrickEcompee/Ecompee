@@ -1,5 +1,5 @@
 import { apiDownload, apiRequest } from "@/frontend/lib/api-client";
-import { apiRoutes } from "@/shared/api/routes";
+import { apiRoutes } from "@/shared/routes/api";
 
 export type ImportType = "subcontractors" | "workers" | "requirements" | "staff";
 export type ImportPreview = {

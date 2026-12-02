@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { updateRequirementTemplate } from "@/backend/modules/records/service";
+import { updateRequirementTemplate } from "@/backend/modules/compliance/service";
 import { requirementTemplateUpdateSchema } from "@/backend/modules/records/validation";
 import { tenantAccessErrorResponse } from "@/backend/security/tenant-access";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";

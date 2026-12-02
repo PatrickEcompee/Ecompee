@@ -5,7 +5,11 @@ import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 const requirementSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 160 },
-    type: { type: String, enum: ["Insurance", "Training", "Qualification", "Other record"], required: true },
+    type: {
+      type: String,
+      enum: ["Insurance", "Training", "Qualification", "Other record"],
+      required: true,
+    },
     noExpiry: { type: Boolean, default: false, required: true },
     renewalMonths: { type: Number, min: 1, max: 120 },
   },

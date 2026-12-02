@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { postAuth } from "@/frontend/features/auth/services/auth";
+import { postAuth } from "@/frontend/services/auth";
 
 export function AcceptInvitation() {
   const [existing, setExisting] = useState(false);

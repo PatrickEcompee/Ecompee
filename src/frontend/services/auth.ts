@@ -1,5 +1,5 @@
 import { apiFetch } from "@/frontend/lib/api-client";
-import { apiRoutes } from "@/shared/api/routes";
+import { apiRoutes } from "@/shared/routes/api";
 
 export async function postAuth<T>(action: string, body?: unknown) {
   const response = await apiFetch(apiRoutes.auth.authAction(action), {

@@ -11,7 +11,7 @@ import {
   Plus,
 } from "lucide-react";
 import { EmptyState } from "@/frontend/components/shared/empty-state";
-import { useMockWorkspace } from "./mock-workspace-provider";
+import { useMockWorkspace } from "@/frontend/features/workspace/workspace-state-provider";
 
 const panel = "rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5";
 const muted = "text-body-small leading-5 text-[var(--muted)]";
@@ -70,11 +70,15 @@ export function CompanyOverview({
   basePath,
   workspaceName,
   userName,
+  recordsStatus = "ready",
+  documentDataAvailable = true,
   onAdd,
 }: {
   basePath: string;
   workspaceName?: string;
   userName?: string | null;
+  recordsStatus?: "loading" | "ready" | "unavailable";
+  documentDataAvailable?: boolean;
   onAdd: () => void;
 }) {
   const { state } = useMockWorkspace();
@@ -102,26 +106,26 @@ export function CompanyOverview({
   const metricData = [
     {
       label: "Total subcontractors",
-      value: subs.length,
-      detail: `${state.workers.filter((worker) => worker.status === "Active").length} linked workers`,
+      value: recordsStatus === "ready" ? subs.length : "-",
+      detail: recordsStatus === "ready" ? `${state.workers.filter((worker) => worker.status === "Active").length} linked workers` : recordsStatus === "loading" ? "Loading workspace records" : "Workspace records unavailable",
       icon: Building2,
     },
     {
       label: "Outstanding requirements",
-      value: outstanding.length,
-      detail: "Missing or requested evidence",
+      value: documentDataAvailable ? outstanding.length : "-",
+      detail: documentDataAvailable ? "Missing or requested evidence" : "Document data is not connected",
       icon: FileWarning,
     },
     {
       label: "Awaiting review",
-      value: awaiting.length,
-      detail: "Submitted, not yet decided",
+      value: documentDataAvailable ? awaiting.length : "-",
+      detail: documentDataAvailable ? "Submitted, not yet decided" : "Document data is not connected",
       icon: ClipboardCheck,
     },
     {
       label: "Expiring / expired",
-      value: expiring.length,
-      detail: "Needs replacement or follow-up",
+      value: documentDataAvailable ? expiring.length : "-",
+      detail: documentDataAvailable ? "Needs replacement or follow-up" : "Document data is not connected",
       icon: CalendarClock,
     },
   ];
@@ -145,7 +149,7 @@ export function CompanyOverview({
         <div>
           <p className="eyebrow">{(workspaceName || "COMPANY WORKSPACE").toUpperCase()}</p>
           <h1>{userName ? `Welcome, ${userName}` : "Company dashboard"}</h1>
-          <p>Here’s what needs your attention today across subcontractor and worker evidence.</p>
+          <p>Here is what needs your attention today across subcontractor and worker evidence.</p>
         </div>
         <button
           type="button"
@@ -188,7 +192,7 @@ export function CompanyOverview({
           {docs.length === 0 ? (
             <EmptyState
               className={emptyPanel}
-              description="Document totals will appear when evidence is added to this workspace."
+              description={documentDataAvailable ? "Document totals will appear when evidence is added to this workspace." : "Document records are not connected to this workspace yet."}
             />
           ) : (
             <>
@@ -211,7 +215,7 @@ export function CompanyOverview({
                 ))}
               </div>
               <p className="text-metadata mt-4 border-t border-[var(--border)] pt-3 text-[var(--muted)]">
-                Required → Requested → Received → Review → Accepted
+                Required ? Requested ? Received ? Review ? Accepted
               </p>
             </>
           )}
@@ -225,7 +229,7 @@ export function CompanyOverview({
           {percentage === null ? (
             <EmptyState
               className={emptyPanel}
-              description="Accepted evidence appears here after a reviewer makes a decision."
+              description={documentDataAvailable ? "Accepted evidence appears here after a reviewer makes a decision." : "Review status will appear after document records are connected."}
             />
           ) : (
             <AcceptedGauge percentage={percentage} accepted={accepted.length} total={docs.length} />
@@ -243,7 +247,7 @@ export function CompanyOverview({
           {docs.length === 0 ? (
             <EmptyState
               className={emptyPanel}
-              description="Status totals appear as documents are added."
+              description={documentDataAvailable ? "Status totals appear as documents are added." : "Document status data is not connected yet."}
             />
           ) : (
             <div className="mt-6 flex h-40 items-end justify-around gap-2">

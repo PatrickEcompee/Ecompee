@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentWorkspaceAccess } from "@/backend/auth/workspaces";
+import { pageRoutes } from "@/shared/routes/pages";
 
 export default async function WorkspaceEntryPage({
   searchParams,
@@ -21,11 +22,11 @@ export default async function WorkspaceEntryPage({
     );
   }
 
-  if (access.user.platformRole === "platform_super_admin") redirect("/admin");
+  if (access.user.platformRole === "platform_super_admin") redirect(pageRoutes.admin);
   const { choose } = await searchParams;
   const firstWorkspace = access.workspaces.find(() => true);
   if (access.workspaces.length === 1 && firstWorkspace && choose !== "1") {
-    redirect(`/workspace/${firstWorkspace.id}`);
+    redirect(pageRoutes.workspaceForOrganization(firstWorkspace.id));
   }
 
   return (
@@ -53,7 +54,7 @@ export default async function WorkspaceEntryPage({
             <ul className="workspace-access-list">
               {access.workspaces.map((workspace) => (
                 <li key={workspace.id}>
-                  <Link href={`/workspace/${workspace.id}`}>
+                  <Link href={pageRoutes.workspaceForOrganization(workspace.id)}>
                     <span>{workspace.name}</span>
                     <span className="workspace-access-role">
                       {workspace.role === "contractor_admin" ? "Company Admin" : "Reviewer"}

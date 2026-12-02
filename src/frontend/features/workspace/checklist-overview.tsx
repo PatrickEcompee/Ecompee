@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CheckSquare, Plus, Save, Trash2 } from "lucide-react";
 import { EmptyState } from "@/frontend/components/shared/empty-state";
-import { createRequirementTemplate, listRequirementTemplates, saveRequirementTemplate } from "@/frontend/features/workspace/services/requirements";
+import { createRequirementTemplate, listRequirementTemplates, saveRequirementTemplate } from "@/frontend/services/requirements";
 
 type Item = { id: string; name: string; category: string; noExpiry: boolean; months: string };
 type Template = { id: string; trade: string; isStarter: boolean; requirements: Item[]; usedBy: number };

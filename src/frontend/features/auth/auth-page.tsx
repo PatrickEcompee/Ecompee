@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { toast } from "sonner";
-import { postAuth } from "@/frontend/features/auth/services/auth";
+import { postAuth } from "@/frontend/services/auth";
 import {
   ArrowLeft,
   ArrowRight,

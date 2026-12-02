@@ -25,10 +25,9 @@ test("login validates invalid email before contacting the credentials provider",
   page,
 }) => {
   await page.goto("/login");
-  await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("alert").first()).toContainText("Enter a valid work email");
-  await expect(page.getByText("Use an account provisioned by ECOMPEE.")).toBeVisible();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert").first()).toContainText("Enter a valid email address");
+  await expect(page.getByText("Sign in with your email and password.")).toBeVisible();
 });
 
 test("protected workspace redirects unsigned visitors to login", async ({ page }) => {
@@ -37,13 +36,10 @@ test("protected workspace redirects unsigned visitors to login", async ({ page }
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 });
 
-test("role preview review action updates the shared mock document", async ({ page }) => {
+test("empty preview review queue reports no mock documents", async ({ page }) => {
   await page.goto("/dev-preview/contractor/documents/review");
   await expect(page.getByRole("heading", { name: "Review queue", level: 1 })).toBeVisible();
-  await page.getByRole("link", { name: /Employer liability insurance/ }).click();
-  await expect(page.getByRole("heading", { name: "Employer liability insurance" })).toBeVisible();
-  await page.getByRole("button", { name: "Accept document" }).click();
-  await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
+  await expect(page.getByText("No records found")).toBeVisible();
 });
 
 test("upload preview validates type and never reports a real transfer", async ({ page }) => {

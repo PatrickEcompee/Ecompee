@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { UploadPreview } from "@/frontend/features/workspace/upload-preview";
+import { UploadPreview } from "@/frontend/preview/upload-preview";
 
 export default async function UploadStatePage({ params }: { params: Promise<{ state: string }> }) {
   if (process.env.NODE_ENV === "production") return null;

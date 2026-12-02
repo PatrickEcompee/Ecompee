@@ -83,6 +83,10 @@ export async function authorizeCurrentTenantAccess(
   }
 }
 
+export function tenantAccessErrorResponse(
+  result: Extract<TenantAccessResult, { allowed: false }>,
+): Response;
+export function tenantAccessErrorResponse(result: TenantAccessResult): Response | null;
 export function tenantAccessErrorResponse(result: TenantAccessResult): Response | null {
   if (result.allowed) return null;
   if (result.reason === "unauthenticated") {

@@ -1,4 +1,4 @@
-import { createRequirementTemplate, listRequirementTemplates } from "@/backend/modules/records/service";
+import { createRequirementTemplate, listRequirementTemplates } from "@/backend/modules/compliance/service";
 import { newTradeSchema } from "@/backend/modules/records/validation";
 import { tenantAccessErrorResponse } from "@/backend/security/tenant-access";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";

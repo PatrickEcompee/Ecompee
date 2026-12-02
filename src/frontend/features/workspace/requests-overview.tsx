@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Plus, Search, ShieldCheck } from "lucide-react";
-import { useMockWorkspace } from "./mock-workspace-provider";
+import { useMockWorkspace } from "@/frontend/features/workspace/workspace-state-provider";
 import { EmptyState } from "@/frontend/components/shared/empty-state";
-import { StatusBadge } from "./data-grid";
+import { StatusBadge } from "@/frontend/features/workspace/data-grid";
 export function RequestsOverview({basePath,onNew}: {basePath:string;onNew:()=>void}) {
   const {state}=useMockWorkspace(); const [query,setQuery]=useState(""); const [filter,setFilter]=useState("All");
   const candidates=state.documents.filter(doc=>["Requested","Awaiting Review","Accepted","Expired"].includes(doc.status));

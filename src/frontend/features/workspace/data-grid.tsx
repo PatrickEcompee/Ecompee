@@ -106,7 +106,7 @@ export function DataGrid({
                   <Search size={15} />
                   <Input
                     aria-label={`Search ${title ?? "records"}`}
-                    placeholder="Search…"
+                    placeholder="Search?"
                     value={query}
                     onChange={(event) => updateQuery(event.target.value)}
                   />
@@ -172,7 +172,7 @@ export function DataGrid({
           </Table>
           <div className="table-pagination">
             <span>
-              Showing {filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}–
+              Showing {filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}?
               {Math.min(currentPage * pageSize, filtered.length)} of {filtered.length}
             </span>
             <div>

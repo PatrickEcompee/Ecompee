@@ -26,27 +26,28 @@ import {
   DialogTitle,
 } from "@/frontend/components/ui/dialog";
 import { Input } from "@/frontend/components/ui/input";
-import { DataGrid, StatusBadge, type GridRow } from "./data-grid";
-import { useMockWorkspace } from "./mock-workspace-provider";
+import { DataGrid, StatusBadge, type GridRow } from "@/frontend/features/workspace/data-grid";
+import { useWorkspaceState } from "@/frontend/features/workspace/workspace-state-provider";
 import { EmptyState } from "@/frontend/components/shared/empty-state";
-import type { MockDocument, MockSubcontractor, MockWorker } from "./mock-data";
-import { CompanyOverview } from "./company-overview";
-import { WorkersOverview } from "./workers-overview";
-import { DocumentsOverview } from "./documents-overview";
-import { SubcontractorsOverview } from "./subcontractors-overview";
+import type { MockDocument, MockSubcontractor, MockWorker } from "@/frontend/features/workspace/workspace-state";
+import { CompanyOverview } from "@/frontend/features/workspace/company-overview";
+import { WorkersOverview } from "@/frontend/features/workspace/workers-overview";
+import { DocumentsOverview } from "@/frontend/features/workspace/documents-overview";
+import { SubcontractorsOverview } from "@/frontend/features/workspace/subcontractors-overview";
 import { TeamOverview } from "./team-overview";
-import { WorkspaceProfile } from "./workspace-profile";
 import { ChecklistOverview } from "./checklist-overview";
-import { RequestsOverview } from "./requests-overview";
-import { ReportsOverview } from "./reports-overview";
-import { WorkspaceSettings } from "./workspace-settings";
-import { WorkspaceBilling } from "./workspace-billing";
-import { DocumentDetail } from "./document-detail";
-import { SubcontractorDetail } from "./subcontractor-detail";
-import { WorkerDetail } from "./worker-detail";
-import { RequestWizard } from "./request-wizard";
+import { RequestsOverview } from "@/frontend/features/workspace/requests-overview";
+import { ReportsOverview } from "@/frontend/features/workspace/reports-overview";
+import { WorkspaceSettings } from "@/frontend/features/workspace/workspace-settings";
+import { WorkspaceBilling } from "@/frontend/features/workspace/workspace-billing";
+import { DocumentDetail, DocumentDetailUnavailable } from "@/frontend/features/workspace/document-detail";
+import { SubcontractorDetail } from "@/frontend/features/workspace/subcontractor-detail";
+import { WorkerDetail } from "@/frontend/features/workspace/worker-detail";
+import { WorkspaceProfile } from "@/frontend/features/workspace/workspace-profile";
+import { RequestWizard } from "@/frontend/features/workspace/request-wizard";
 import { ImportWizard } from "./import-wizard";
-import { archiveRecord, createWorker, listSubcontractors, listWorkers, saveSubcontractor } from "@/frontend/features/workspace/services/records";
+import { archiveSubcontractor, listSubcontractors, saveSubcontractor } from "@/frontend/services/subcontractors";
+import { archiveWorker, createWorker, listWorkers } from "@/frontend/services/workers";
 
 type Role = "contractor" | "reviewer" | "admin";
 type Props = { role: Role; path: string[]; basePath?: string; organizationId?: string; userName?: string | null; userEmail?: string | null; workspaceName?: string };
@@ -112,10 +113,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 export function WorkspaceScreen({ role, path, basePath, organizationId, userName, userEmail, workspaceName }: Props) {
   const rolePath = basePath ?? `/dev-preview/${role}`;
-  const { state, dispatch } = useMockWorkspace();
+  const { state, dispatch } = useWorkspaceState();
   const [dialog, setDialog] = useState("");
   const [selected, setSelected] = useState("");
   const [notice, setNotice] = useState("");
+  const [recordsStatus, setRecordsStatus] = useState<"loading" | "ready" | "unavailable">(
+    organizationId ? "loading" : "ready",
+  );
   const [rejectReason, setRejectReason] = useState("");
   const [importType, setImportType] = useState<"subcontractors" | "workers" | "requirements" | "staff">("subcontractors");
   const page = path.join("/") || "overview";
@@ -141,7 +145,9 @@ export function WorkspaceScreen({ role, path, basePath, organizationId, userName
         const subcontractors = [...activeSubcontractorPayload.subcontractors, ...archivedSubcontractorPayload.subcontractors].map(mapSubcontractor);
         dispatch({ type: "load-subcontractors", records: subcontractors });
         dispatch({ type: "load-workers", records: [...activeWorkerPayload.workers, ...archivedWorkerPayload.workers] });
+        setRecordsStatus("ready");
       } catch (error) {
+        setRecordsStatus("unavailable");
         setNotice(error instanceof Error ? error.message : "Workspace records could not be loaded. Try refreshing the page.");
       }
     };
@@ -306,8 +312,15 @@ export function WorkspaceScreen({ role, path, basePath, organizationId, userName
     );
   }
 
-  const grid = (title: string, columns: string[], rows: GridRow[], action?: React.ReactNode) => (
-    <DataGrid title={title} columns={columns} rows={rows} toolbarAction={action} />
+  const grid = (title: string, columns: string[], rows: GridRow[], action?: React.ReactNode, unavailable = false) => (
+    <DataGrid
+      title={title}
+      columns={columns}
+      rows={rows}
+      toolbarAction={action}
+      emptyTitle={unavailable ? "Document data unavailable" : undefined}
+      emptyText={unavailable ? "Document records are not connected to this workspace yet." : undefined}
+    />
   );
   const stats = admin
     ? [
@@ -365,7 +378,7 @@ export function WorkspaceScreen({ role, path, basePath, organizationId, userName
 
   let content: React.ReactNode;
   if (page === "overview" && role === "contractor") {
-    content = <CompanyOverview basePath={rolePath} workspaceName={workspaceName} userName={userName} onAdd={() => { setNotice(""); setDialog("subcontractor"); }} />;
+    content = <CompanyOverview basePath={rolePath} workspaceName={workspaceName} userName={userName} recordsStatus={recordsStatus} documentDataAvailable={!organizationId} onAdd={() => { setNotice(""); setDialog("subcontractor"); }} />;
   } else if (page === "overview" && role === "reviewer") {
     content = (
       <>
@@ -374,15 +387,15 @@ export function WorkspaceScreen({ role, path, basePath, organizationId, userName
           subtitle="Review submitted evidence and follow upcoming document expiries."
         />
         <div className="metric-grid">
-          <Metric label="Awaiting review" value={awaiting.length} detail="Evidence ready for review" icon={ClipboardList} />
-          <Metric label="Expiring / expired" value={expiring.length} detail="Dates needing attention" icon={FileClock} />
-          <Metric label="Accepted" value={documents.filter((doc) => doc.status === "Accepted").length} detail="Accepted evidence" icon={ShieldCheck} />
-          <Metric label="Replacement requested" value={documents.filter((doc) => doc.status === "Rejected").length} detail="Evidence returned for replacement" icon={CircleAlert} />
+          <Metric label="Awaiting review" value={organizationId ? "-" : awaiting.length} detail={organizationId ? "Document data is not connected" : "Evidence ready for review"} icon={ClipboardList} />
+          <Metric label="Expiring / expired" value={organizationId ? "-" : expiring.length} detail={organizationId ? "Document data is not connected" : "Dates needing attention"} icon={FileClock} />
+          <Metric label="Accepted" value={organizationId ? "-" : documents.filter((doc) => doc.status === "Accepted").length} detail={organizationId ? "Document data is not connected" : "Accepted evidence"} icon={ShieldCheck} />
+          <Metric label="Replacement requested" value={organizationId ? "-" : documents.filter((doc) => doc.status === "Rejected").length} detail={organizationId ? "Document data is not connected" : "Evidence returned for replacement"} icon={CircleAlert} />
         </div>
         <div className="overview-grid">
           <section className="data-card attention-card">
-            <div className="data-card-toolbar"><h2>Review next</h2><span className="attention-count">{awaiting.length}</span></div>
-            {awaiting.length === 0 ? <EmptyState title="Nothing to review" /> : awaiting.map((doc) => (
+            <div className="data-card-toolbar"><h2>Review next</h2><span className="attention-count">{organizationId ? "—" : awaiting.length}</span></div>
+            {organizationId ? <EmptyState title="Review data unavailable" description="Document records are not connected to this workspace." /> : awaiting.length === 0 ? <EmptyState title="Nothing to review" /> : awaiting.map((doc) => (
               <Link key={doc.id} className="attention-row" href={`${rolePath}/documents/${doc.id}`}>
                 <ClipboardList size={15} /><span>{doc.owner} · {doc.type}</span><ArrowRight size={14} />
               </Link>
@@ -391,14 +404,14 @@ export function WorkspaceScreen({ role, path, basePath, organizationId, userName
           </section>
           <section className="data-card activity-card">
             <div className="data-card-toolbar"><h2>Upcoming expiries</h2><Link className="subtle-link" href={`${rolePath}/documents/expiry`}>View all <ArrowRight size={14} /></Link></div>
-            {expiring.length === 0 ? <EmptyState title="No upcoming expiries" /> : expiring.slice(0, 4).map((doc) => (
+            {organizationId ? <EmptyState title="Expiry data unavailable" description="Document records are not connected to this workspace." /> : expiring.length === 0 ? <EmptyState title="No upcoming expiries" /> : expiring.slice(0, 4).map((doc) => (
               <Link key={doc.id} className="attention-row" href={`${rolePath}/documents/${doc.id}`}>
                 <FileClock size={15} /><span>{doc.owner} · {doc.type}</span><span>{doc.expiry}</span>
               </Link>
             ))}
           </section>
         </div>
-        {grid("Documents to review", ["Document", "Owner type", "Uploaded", "Expiry", "Status"], docRows(awaiting))}
+        {grid("Documents to review", ["Document", "Owner type", "Uploaded", "Expiry", "Status"], docRows(awaiting), undefined, Boolean(organizationId))}
       </>
     );
   } else if (page === "overview") {
@@ -446,7 +459,7 @@ export function WorkspaceScreen({ role, path, basePath, organizationId, userName
           <section className="data-card attention-card">
             <div className="data-card-toolbar">
               <h2>{admin ? "Needs attention" : "Review next"}</h2>
-              <span className="attention-count">{admin ? 0 : awaiting.length}</span>
+              <span className="attention-count">{admin ? "—" : organizationId ? "—" : awaiting.length}</span>
             </div>
             {(admin ? [] : awaiting.map((doc) => `${doc.owner} · ${doc.type}`)).length === 0 ? <EmptyState className="mt-3" /> : (admin ? [] : awaiting.map((doc) => `${doc.owner} · ${doc.type}`)).map((line) => (
               <div className="attention-row" key={line}>
@@ -473,17 +486,17 @@ export function WorkspaceScreen({ role, path, basePath, organizationId, userName
       </>
     );
   } else if (page === "subcontractors") {
-    content = <SubcontractorsOverview basePath={rolePath} onAdd={() => {setNotice(""); setDialog("subcontractor");}} onImport={organizationId ? () => {setImportType("subcontractors"); setDialog("import");} : undefined} onArchive={(id) => {setSelected(id); setDialog("archive-sub");}} />;
+    content = <SubcontractorsOverview basePath={rolePath} documentDataAvailable={!organizationId} recordsStatus={recordsStatus} onAdd={() => {setNotice(""); setDialog("subcontractor");}} onImport={organizationId ? () => {setImportType("subcontractors"); setDialog("import");} : undefined} onArchive={(id) => {setSelected(id); setDialog("archive-sub");}} />;
   } else if (page.startsWith("subcontractors/")) {
     const sub = state.subcontractors.find((item) => item.id === page.split("/")[1]);
-    content = sub ? <SubcontractorDetail sub={sub} basePath={rolePath} onArchive={() => {setSelected(sub.id); setDialog("archive-sub");}} onEdit={() => {setSelected(sub.id); setDialog("edit-subcontractor");}} onWorker={() => {setSelected(sub.id); setDialog("worker");}} onRequest={() => setDialog("request")} onTraining={() => setDialog("training")} /> : <NotFound title="Subcontractor not found" />;
+    content = sub ? <SubcontractorDetail sub={sub} basePath={rolePath} documentDataAvailable={!organizationId} onArchive={() => {setSelected(sub.id); setDialog("archive-sub");}} onEdit={() => {setSelected(sub.id); setDialog("edit-subcontractor");}} onWorker={() => {setSelected(sub.id); setDialog("worker");}} onRequest={() => setDialog("request")} onTraining={() => setDialog("training")} /> : <NotFound title="Subcontractor not found" />;
   } else if (page === "workers") {
-    content = <WorkersOverview basePath={rolePath} canAdd={role !== "reviewer"} onAdd={() => { setNotice(""); setSelected(""); setDialog("worker"); }} onImport={organizationId ? () => {setImportType("workers"); setDialog("import");} : undefined} />;
+    content = <WorkersOverview basePath={rolePath} canAdd={role !== "reviewer"} recordsStatus={recordsStatus} documentDataAvailable={!organizationId} onAdd={() => { setNotice(""); setSelected(""); setDialog("worker"); }} onImport={organizationId ? () => {setImportType("workers"); setDialog("import");} : undefined} />;
   } else if (page.startsWith("workers/")) {
     const worker = state.workers.find((item) => item.id === page.split("/")[1]);
-    content = worker ? <WorkerDetail worker={worker} basePath={rolePath} canEdit={role !== "reviewer"} onAdd={() => {setSelected(""); setDialog("worker");}} /> : <NotFound title="Worker not found" />;
+    content = worker ? <WorkerDetail worker={worker} basePath={rolePath} canEdit={role !== "reviewer"} documentDataAvailable={!organizationId} onAdd={() => {setSelected(""); setDialog("worker");}} /> : <NotFound title="Worker not found" />;
   } else if (page === "documents" || page === "documents/review") {
-    content = <DocumentsOverview basePath={rolePath} review={page === "documents/review"} />;
+    content = <DocumentsOverview basePath={rolePath} review={page === "documents/review"} available={!organizationId} />;
   } else if (page === "documents/expiry") {
     const selectedDocs = page.endsWith("review")
       ? awaiting
@@ -512,12 +525,14 @@ export function WorkspaceScreen({ role, path, basePath, organizationId, userName
           heading,
           ["Document", "Owner type", "Uploaded", "Expiry", "Status"],
           docRows(selectedDocs),
+          undefined,
+          Boolean(organizationId),
         )}
       </>
     );
   } else if (page.startsWith("documents/") && page.split("/").length === 2) {
     const doc = documents.find((item) => item.id === page.split("/")[1]);
-    content = doc ? <DocumentDetail doc={doc} basePath={rolePath} onAccept={() => dispatch({type:"decide-document",id:doc.id,status:"Accepted"})} onReject={() => {setSelected(doc.id); setRejectReason(""); setDialog("reject");}} /> : <NotFound title="Document not found" />;
+    content = doc ? <DocumentDetail doc={doc} basePath={rolePath} onAccept={() => organizationId ? setNotice("Document review is not connected. No decision was saved.") : dispatch({type:"decide-document",id:doc.id,status:"Accepted"})} onReject={() => {setSelected(doc.id); setRejectReason(""); setDialog("reject");}} /> : organizationId ? <DocumentDetailUnavailable basePath={rolePath} /> : <NotFound title="Document not found" />;
   } else if (page === "requests") {
     content = <RequestsOverview basePath={rolePath} onNew={() => {setNotice(""); setDialog("request");}} />;
   } else if (page === "compliance") {
@@ -690,7 +705,7 @@ export function WorkspaceScreen({ role, path, basePath, organizationId, userName
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={() => dispatch({ type: "mark-notice-read", id: item.id })}
+                  onClick={() => organizationId ? setNotice("Notification updates are not connected. Nothing was changed.") : dispatch({ type: "mark-notice-read", id: item.id })}
                 >
                   Mark read
                 </Button>
@@ -961,12 +976,16 @@ export function WorkspaceScreen({ role, path, basePath, organizationId, userName
                   variant="destructive"
                   disabled={rejectReason.trim().length < 8}
                   onClick={() => {
-                    dispatch({
-                      type: "decide-document",
-                      id: selected,
-                      status: "Rejected",
-                      reason: rejectReason.trim(),
-                    });
+                    if (organizationId) {
+                      setNotice("Document review is not connected. No decision was saved.");
+                    } else {
+                      dispatch({
+                        type: "decide-document",
+                        id: selected,
+                        status: "Rejected",
+                        reason: rejectReason.trim(),
+                      });
+                    }
                     setDialog("");
                   }}
                 >
@@ -987,9 +1006,12 @@ export function WorkspaceScreen({ role, path, basePath, organizationId, userName
                   variant="destructive"
                   onClick={async () => {
                     if (organizationId) {
-                      const resource = dialog === "archive-sub" ? "subcontractors" : "workers";
                       try {
-                        await archiveRecord(organizationId, resource, selected);
+                          if (dialog === "archive-sub") {
+                            await archiveSubcontractor(organizationId, selected);
+                          } else {
+                            await archiveWorker(organizationId, selected);
+                          }
                       } catch (error) {
                         setNotice(error instanceof Error ? error.message : "Record could not be archived. Try again."); return;
                       }
