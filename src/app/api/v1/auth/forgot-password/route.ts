@@ -1,11 +1,8 @@
 import { emailSchema } from "@/shared/validations/auth";
 import { requestPasswordReset } from "@/backend/auth/password-reset";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";
-import { selfServiceUnavailable } from "@/backend/auth/self-service-availability";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
-  const unavailable = selfServiceUnavailable();
-  if (unavailable) return unavailable;
   let input: unknown;
   try {
     input = await request.json();

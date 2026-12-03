@@ -2,15 +2,12 @@ import { z } from "zod";
 import { registrationSchema } from "@/shared/validations/auth";
 import { resetPassword } from "@/backend/auth/password-reset";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";
-import { selfServiceUnavailable } from "@/backend/auth/self-service-availability";
 export const runtime = "nodejs";
 const schema = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   password: registrationSchema.shape.password,
 });
 export async function POST(request: Request) {
-  const unavailable = selfServiceUnavailable();
-  if (unavailable) return unavailable;
   let input: unknown;
   try {
     input = await request.json();

@@ -6,14 +6,11 @@ import {
   VerificationEmailError,
   VerificationResendLimitError,
 } from "@/backend/auth/registration";
-import { selfServiceUnavailable } from "@/backend/auth/self-service-availability";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";
 
 export const runtime = "nodejs";
 
 export async function POST() {
-  const unavailable = selfServiceUnavailable();
-  if (unavailable) return unavailable;
   const cookieStore = await cookies();
   const session = cookieStore.get(VERIFICATION_COOKIE)?.value;
   if (!session)

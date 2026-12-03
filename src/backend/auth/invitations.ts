@@ -178,7 +178,7 @@ export async function acceptInvitation(
   token: string,
   name: string,
   password: string,
-): Promise<boolean> {
+): Promise<{ email: string; sessionMatchesInvite: boolean } | false> {
   const tokenHash = hashActionToken(token);
   if (!tokenHash) return false;
   const current = await requireSession();
@@ -284,5 +284,8 @@ export async function acceptInvitation(
     }
   }
   await Invitation.deleteOne({ _id: invitation._id, tokenHash }).exec();
-  return true;
+  return {
+    email: invitation.email,
+    sessionMatchesInvite: Boolean(existing && current.authenticated && current.user.id === existing._id.toString()),
+  };
 }

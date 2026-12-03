@@ -27,7 +27,7 @@ Tenant route pages are thin wrappers around `TenantDashboard` in `src/frontend/f
 
 The provider, reducer, and initial workspace state live in `src/frontend/features/workspace/workspace-state-provider.tsx` and `workspace-state.ts`; authenticated tenant layouts mount that provider. `WorkspaceScreen` loads real subcontractor and worker records through their API services and keeps those records in the reducer for the active tenant. Document, report, notification, request, billing, and training workflows show unavailable UI until connected services exist.
 
-Marketing pages still share the client component `src/frontend/features/marketing/marketing-page.tsx`, selected by a `page` prop. Marketing copy/pricing are presentation content. The contact form is unavailable until a contact service is connected. Auth routes share `AuthPage(screen=...)`; login uses Auth.js `signIn`, while matching self-service API flows are disabled in production until their security controls are verified.
+Marketing pages still share the client component `src/frontend/features/marketing/marketing-page.tsx`, selected by a `page` prop. Marketing copy/pricing are presentation content. The contact form is unavailable until a contact service is connected. Auth routes share `AuthPage(screen=...)`; login uses Auth.js `signIn`, and account self-service APIs are available without a production-environment gate but remain unverified for public launch.
 
 Feature UI lives in `src/frontend/features`; reusable primitives and shared UI are in `src/frontend/components`. Connected API operations live in centralized modules under `src/frontend/services/{auth,subcontractors,workers,requirements,imports,team}.ts`. Components use local React state/effects and the workspace reducer; there is no data cache/query library or custom data-hook layer.
 
@@ -66,7 +66,7 @@ src/app/(auth)/login/page.tsx
  -> workspace picker or organization route
 ```
 
-`requireSession()` in `src/backend/auth/session.ts` re-reads the active user and checks `sessionVersion`; tenant page layouts and API services independently authorize tenant access. Registration, verification, reset, and invitation code exists, but self-service routes are disabled in production.
+`requireSession()` in `src/backend/auth/session.ts` re-reads the active user and checks `sessionVersion`; tenant page layouts and API services independently authorize tenant access. Registration, verification, reset, and invitation routes retain validation and authorization rules and are no longer disabled based on `NODE_ENV`.
 
 ### Tenant subcontractor create/list/update/archive
 

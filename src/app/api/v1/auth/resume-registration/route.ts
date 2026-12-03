@@ -6,14 +6,11 @@ import {
   VerificationEmailError,
   VerificationResendLimitError,
 } from "@/backend/auth/registration";
-import { selfServiceUnavailable } from "@/backend/auth/self-service-availability";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const unavailable = selfServiceUnavailable();
-  if (unavailable) return unavailable;
   let input: unknown;
   try {
     input = await request.json();

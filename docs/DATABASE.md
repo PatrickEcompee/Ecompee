@@ -32,7 +32,7 @@ The current model definitions and indexes are the source for the implemented col
 - `organizationmemberships` associates a user with an organization, contractor admin/reviewer role and active/invited/suspended state. A unique compound index prevents duplicate user memberships in the same organization.
 - Production `autoIndex` is disabled. Create and verify these indexes through the approved deployment/migration process before launch; do not assume schema declarations have already built them on a production database.
 - The bootstrap command creates the user email and unique Super Admin indexes explicitly before inserting the first platform account. The partial unique platform-role index prevents a race from creating two Super Admins.
-- Credentials sign-in requires an active user and, except for platform Super Admin, at least one active organization membership. Requests recheck active user and tenant membership server-side. Registration, verification, password reset, and invitation UI/API/backend flows exist for local use, but are unverified and disabled in production by the self-service availability guard. Do not treat those flows as production-ready onboarding.
+- Credentials sign-in requires an active user and, except for platform Super Admin, at least one active organization membership. Requests recheck active user and tenant membership server-side. Registration, verification, password reset, and invitation UI/API/backend flows are available in production but remain unverified; do not treat them as production-ready onboarding until the manual security checks and public rate limiting are complete.
 
 ## Transactions and backups
 

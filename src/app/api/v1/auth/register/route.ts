@@ -7,13 +7,10 @@ import {
 } from "@/backend/auth/registration";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";
 import { registrationSchema } from "@/shared/validations/auth";
-import { selfServiceUnavailable } from "@/backend/auth/self-service-availability";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const unavailable = selfServiceUnavailable();
-  if (unavailable) return unavailable;
   let input: unknown;
   try {
     input = await request.json();

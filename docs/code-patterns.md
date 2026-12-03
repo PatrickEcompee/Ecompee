@@ -53,7 +53,7 @@ src/
 │   │       └── workers/{page.tsx,[workerId]/page.tsx}
 │   ├── {globals.css,layout.tsx,not-found.tsx}
 ├── backend/
-│   ├── auth/{action-token.ts,index.ts,invitations.ts,password-reset.ts,registration.ts,self-service-availability.ts,session.ts,workspaces.ts}
+│   ├── auth/{action-token.ts,index.ts,invitations.ts,password-reset.ts,registration.ts,session.ts,workspaces.ts}
 │   ├── database/mongoose.ts
 │   ├── integrations/{email/mailer.ts,storage/r2.ts,stripe/client.ts}
 │   ├── modules/

@@ -2,7 +2,6 @@ import { z } from "zod";
 import { updateTeamMember } from "@/backend/auth/invitations";
 import { tenantAccessErrorResponse } from "@/backend/security/tenant-access";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";
-import { selfServiceUnavailable } from "@/backend/auth/self-service-availability";
 
 export const runtime = "nodejs";
 const schema = z
@@ -16,8 +15,6 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ organizationId: string; memberId: string }> },
 ) {
-  const unavailable = selfServiceUnavailable();
-  if (unavailable) return unavailable;
   let input: unknown;
   try {
     input = await request.json();

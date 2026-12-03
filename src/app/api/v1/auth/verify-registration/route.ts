@@ -7,14 +7,11 @@ import {
   VERIFICATION_LOGIN_COOKIE,
 } from "@/backend/auth/registration";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";
-import { selfServiceUnavailable } from "@/backend/auth/self-service-availability";
 
 export const runtime = "nodejs";
 const schema = z.object({ code: z.string().regex(/^\d{6}$/) });
 
 export async function POST(request: Request) {
-  const unavailable = selfServiceUnavailable();
-  if (unavailable) return unavailable;
   let input: unknown;
   try {
     input = await request.json();

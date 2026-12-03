@@ -1,6 +1,6 @@
 # Authentication: manual checks
 
-These checks are for a local development environment. No tests were run by the developer when this document was written. Authentication self-service endpoints deliberately return 503 in production until rate limiting and the flow are verified.
+These checks are for a local development or staging environment. Account self-service APIs are available in production, but public launch should wait until these flows and edge rate limiting are verified.
 
 ## Before you start
 
@@ -31,14 +31,14 @@ These checks are for a local development environment. No tests were run by the d
 
 ## Staff invitations and tenant isolation
 
-1. Sign in as a Company Admin and open the company workspace. Invite an email you control as Staff / Reviewer. Open the invitation email and create the invited account.
-2. Sign in with the invited account and confirm that only its assigned workspace is shown and the invitation form is not shown to the reviewer.
-3. Reuse the invitation link. It must not create another membership. For an already registered user, sign in as the invited email and reopen the link before accepting it.
+1. Sign in as a Company Admin and open the company workspace. Invite an email you control as Staff / Reviewer. Open the invitation email, create the account, and confirm it signs you in and offers a “Go to dashboard” button.
+2. Use the dashboard button and confirm that only the assigned workspace is shown and the invitation form is not shown to the reviewer.
+3. Reuse the invitation link. It must not create another membership. For an already registered user, sign in as the invited email and reopen the link before accepting it; then use the dashboard button to open the workspace.
 4. Create a second company using a different email. As a user of the first company, attempt to open the second company's workspace URL. Access must be denied.
 
 ## Known limitations
 
 - These flows have not been manually or automatically verified yet. Do not treat this document as proof they work.
-- Production self-service is intentionally disabled. Edge rate limiting, production configuration, index provisioning, error handling, secure deployment and end-to-end security verification remain required before enabling it.
-- Self-service invitation revocation/management and a complete staff administration UI are not yet implemented. Verification codes expire after 15 minutes and pending registrations after 7 days; invitation links expire after 48 hours; reset links expire after 30 minutes.
+- Production self-service endpoints are available. Edge rate limiting, production configuration, index provisioning, error handling, secure deployment and end-to-end security verification remain required before exposing them to public traffic.
+- Workspace staff management includes role/status updates and revocation of pending invitations; verify these actions during the M2 team-management checks. Verification codes expire after 15 minutes and pending registrations after 7 days; invitation links expire after 48 hours; reset links expire after 30 minutes.
 - Google sign-in is not included. SMTP connection verification does not prove email delivery or inbox placement.
