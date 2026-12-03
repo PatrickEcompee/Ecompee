@@ -58,7 +58,30 @@ export async function POST(
       return tenantAccessErrorResponse(result)!;
     }
     return apiSuccess({ message: "Invitation sent." });
-  } catch {
+  } catch (error) {
+    const details =
+      typeof error === "object" && error !== null
+        ? {
+            ...(error instanceof Error ? { errorName: error.name } : {}),
+            ...("code" in error &&
+            (typeof error.code === "string" || typeof error.code === "number")
+              ? { errorCode: error.code }
+              : {}),
+            ...("codeName" in error && typeof error.codeName === "string"
+              ? { errorCodeName: error.codeName }
+              : {}),
+            ...("command" in error && typeof error.command === "string"
+              ? { command: error.command }
+              : {}),
+            ...("syscall" in error && typeof error.syscall === "string"
+              ? { syscall: error.syscall }
+              : {}),
+            ...("responseCode" in error && typeof error.responseCode === "number"
+              ? { responseCode: error.responseCode }
+              : {}),
+          }
+        : {};
+    console.error("[team] Invitation request failed.", details);
     return apiError(
       "SERVICE_UNAVAILABLE",
       "Invitation could not be sent. Please try again later.",

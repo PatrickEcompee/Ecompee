@@ -21,8 +21,8 @@ If a scenario fails, leave its checkbox empty and record the issue and retest he
 
 ## Milestone status
 
-| Milestone                                                      | Status                | Manual sign-off                |
-| -------------------------------------------------------------- | --------------------- | ------------------------------ |
+| Milestone                                                       | Status                      | Manual sign-off                |
+| --------------------------------------------------------------- | --------------------------- | ------------------------------ |
 | M1 — Approved product and Figma baseline                       | **Complete**          | Complete per project owner     |
 | M2 — Platform, authentication, tenant roles and dashboards     | **In progress**       | Pending manual scenarios below |
 | M3 — Subcontractors, staff, workers, checklists and imports    | **Under development** | Pending manual scenarios below |
@@ -31,16 +31,16 @@ If a scenario fails, leave its checkbox empty and record the issue and retest he
 
 ## M1 — Approved product and Figma baseline
 
-- [x] Client-approved design baseline, role journeys and screen inventory recorded as complete.
+- [X] Client-approved design baseline, role journeys and screen inventory recorded as complete.
 
 ## M2 — Platform, authentication, tenant roles and dashboards
 
 ### Account creation and verification
 
-- [ ] Sign up a new company with a new email; receive the verification email, enter the code, and reach the correct new workspace.
-- [ ] Confirm signup creates one user, one organization and one membership; refreshing or resubmitting does not create duplicates.
-- [ ] Enter a wrong, expired, resent and rate-limited verification code; each shows a clear result and does not verify the account.
-- [ ] Try a duplicate email; the response does not disclose whether another account exists and does not create another organization.
+- [X] Sign up a new company with a new email; receive the verification email, enter the code, and reach the correct new workspace.
+- [X] Confirm signup creates one user, one organization and one membership; refreshing or resubmitting does not create duplicates.
+- [X] Enter a wrong, expired, resent and rate-limited verification code; each shows a clear result and does not verify the account.
+- [X] Try a duplicate email; the response does not disclose whether another account exists and does not create another organization.
 - [ ] Resume a pending signup after requesting a new verification code; only the latest valid code succeeds.
 
 ### Login, logout and password reset
