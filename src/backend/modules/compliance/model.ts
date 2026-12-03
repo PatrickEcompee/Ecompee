@@ -5,14 +5,7 @@ import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 const requirementSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 160 },
-    type: {
-      type: String,
-      enum: ["Insurance", "Training", "Qualification", "Other record"],
-      required: true,
-    },
     scope: { type: String, enum: ["company", "worker"], default: "company", required: true },
-    noExpiry: { type: Boolean, default: false, required: true },
-    renewalMonths: { type: Number, min: 1, max: 120 },
   },
   { _id: true },
 );
@@ -20,8 +13,7 @@ const requirementSchema = new Schema(
 const requirementTemplateSchema = new Schema(
   {
     organizationId: { type: Schema.Types.ObjectId, ref: "Organization", required: true },
-    trade: { type: String, required: true, trim: true, maxlength: 80 },
-    normalizedTrade: { type: String, required: true, trim: true },
+    industry: { type: String, required: true, maxlength: 100 },
     requirements: { type: [requirementSchema], default: [] },
     isStarter: { type: Boolean, default: false, required: true },
     updatedBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
@@ -29,8 +21,7 @@ const requirementTemplateSchema = new Schema(
   { timestamps: true, versionKey: false },
 );
 
-requirementTemplateSchema.index({ organizationId: 1, normalizedTrade: 1 }, { unique: true });
-requirementTemplateSchema.index({ organizationId: 1, trade: 1 });
+requirementTemplateSchema.index({ organizationId: 1, industry: 1 }, { unique: true });
 
 export type RequirementTemplateRecord = InferSchemaType<typeof requirementTemplateSchema>;
 export const RequirementTemplate =

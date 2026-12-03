@@ -1,7 +1,9 @@
+import { industryOptions, type IndustryOption } from "@/shared/validations/industry";
+
 export type WorkspaceSubcontractor = {
   id: string;
   name: string;
-  trade: string;
+  industry: string;
   contact: string;
   email: string;
   phone?: string;
@@ -14,7 +16,7 @@ export type WorkspaceSubcontractor = {
 export type WorkspaceWorker = {
   id: string;
   name: string;
-  trade: string;
+  industry: string;
   role: string;
   companyId: string;
   company: string;
@@ -24,16 +26,20 @@ export type WorkspaceWorker = {
 export type WorkspaceState = {
   subcontractors: WorkspaceSubcontractor[];
   workers: WorkspaceWorker[];
+  industries: IndustryOption[];
 };
 
 export const initialWorkspaceState: WorkspaceState = {
   subcontractors: [],
   workers: [],
+  industries: [...industryOptions],
 };
 
 export type WorkspaceAction =
   | { type: "load-subcontractors"; records: WorkspaceSubcontractor[] }
   | { type: "load-workers"; records: WorkspaceWorker[] }
+  | { type: "load-industries"; records: IndustryOption[] }
+  | { type: "upsert-industry"; record: IndustryOption }
   | { type: "add-subcontractor"; record: WorkspaceSubcontractor }
   | {
       type: "update-subcontractor";
@@ -51,6 +57,15 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
       return { ...state, subcontractors: action.records };
     case "load-workers":
       return { ...state, workers: action.records };
+    case "load-industries":
+      return { ...state, industries: action.records };
+    case "upsert-industry":
+      return {
+        ...state,
+        industries: state.industries.some((item) => item.id === action.record.id)
+          ? state.industries.map((item) => item.id === action.record.id ? action.record : item)
+          : [...state.industries, action.record],
+      };
     case "add-subcontractor":
       return { ...state, subcontractors: [action.record, ...state.subcontractors] };
     case "update-subcontractor": {

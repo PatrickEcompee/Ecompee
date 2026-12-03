@@ -21,10 +21,11 @@ function serialize(item: EvidenceMetadataRecord & { _id: Types.ObjectId }) {
     workerId: item.workerId?.toString() ?? null,
     requirementId: item.requirementId.toString(),
     requirementName: item.requirementName,
-    requirementType: item.requirementType,
+    industry: item.industry ?? "construction",
     issuer: item.issuer,
     certificateNumber: item.certificateNumber,
     issueDate: item.issueDate,
+    noExpiry: item.noExpiry ?? false,
     expiryDate: item.expiryDate,
   };
 }
@@ -66,13 +67,13 @@ export async function createEvidenceMetadata(organizationId: string, input: Evid
     organizationId: access.organizationId,
     status: "active",
   })
-    .select("_id trade")
+    .select("_id industry")
     .lean()
     .exec();
   if (!subcontractor) return { allowed: false as const, reason: "not_found" as const };
 
   let expectedScope: "company" | "worker" = "company";
-  let ownerTrade = subcontractor.trade;
+  let ownerIndustry = subcontractor.industry;
   let workerObjectId: Types.ObjectId | undefined;
   if (ownerType === "worker") {
     if (!workerId) return { allowed: false as const, reason: "invalid_owner" as const };
@@ -82,12 +83,12 @@ export async function createEvidenceMetadata(organizationId: string, input: Evid
       subcontractorId,
       status: "active",
     })
-      .select("_id trade")
+      .select("_id industry")
       .lean()
       .exec();
     if (!worker) return { allowed: false as const, reason: "not_found" as const };
     expectedScope = "worker";
-    ownerTrade = worker.trade;
+    ownerIndustry = worker.industry;
     workerObjectId = worker._id;
   }
 
@@ -95,17 +96,14 @@ export async function createEvidenceMetadata(organizationId: string, input: Evid
     organizationId: access.organizationId,
     "requirements._id": requirementId,
   })
-    .select("trade requirements")
+    .select("industry requirements")
     .lean()
     .exec();
   const requirement = template?.requirements.find((item) => item._id.toString() === requirementId);
   if (!requirement || requirement.scope !== expectedScope)
     return { allowed: false as const, reason: "requirement_not_found" as const };
-  if (template?.trade.trim().toLowerCase() !== ownerTrade.trim().toLowerCase())
+  if (template?.industry !== ownerIndustry)
     return { allowed: false as const, reason: "requirement_not_found" as const };
-  if (requirement.noExpiry && input.expiryDate)
-    return { allowed: false as const, reason: "expiry_not_applicable" as const };
-
   const record = await repository.createEvidenceMetadataRecord({
     organizationId: new Types.ObjectId(access.organizationId),
     ownerType,
@@ -113,10 +111,11 @@ export async function createEvidenceMetadata(organizationId: string, input: Evid
     ...(workerObjectId ? { workerId: workerObjectId } : {}),
     requirementId: new Types.ObjectId(requirementId),
     requirementName: requirement.name,
-    requirementType: requirement.type,
+    industry: ownerIndustry,
     issuer: input.issuer,
     certificateNumber: input.certificateNumber,
     issueDate: input.issueDate,
+    noExpiry: input.noExpiry,
     expiryDate: input.expiryDate,
     createdBy: auth.user.id,
     updatedBy: auth.user.id,

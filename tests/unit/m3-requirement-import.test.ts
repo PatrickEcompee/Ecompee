@@ -11,12 +11,9 @@ const { requireSession, authorizeCurrentTenantAccess, repository, job, template 
       rows: [
         {
           rowNumber: 2,
-          trade: "Electrical",
-          normalizedTrade: "electrical",
+          industry: "construction",
           name: "Insurance",
-          type: "Insurance",
-          noExpiry: false,
-          renewalMonths: 12,
+          scope: "company",
         },
       ],
       duplicates: [],
@@ -68,11 +65,11 @@ describe("M3 requirement imports", () => {
     });
   });
 
-  it("appends each imported requirement once to an existing trade template", async () => {
+  it("appends each imported requirement once to an existing industry template", async () => {
     const result = await confirmImport("507f1f77bcf86cd799439013", "507f1f77bcf86cd799439011");
 
     expect(result.allowed).toBe(true);
     expect(template.requirements).toHaveLength(1);
-    expect(template.requirements[0]).toMatchObject({ name: "Insurance", type: "Insurance" });
+    expect(template.requirements[0]).toMatchObject({ name: "Insurance", scope: "company" });
   });
 });

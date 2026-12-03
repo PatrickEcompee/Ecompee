@@ -9,6 +9,7 @@ import { RequirementTemplate } from "@/backend/modules/compliance/model";
 import { User } from "@/backend/modules/users/models/user";
 import { ImportJob } from "@/backend/modules/imports/models/import-job";
 import { ImportAuditEvent } from "@/backend/modules/imports/models/import-audit-event";
+import type { Industry } from "@/shared/validations/industry";
 
 export const findSubcontractorsForImport = (organizationId: Types.ObjectId) =>
   Subcontractor.find({ organizationId }).select("_id name normalizedName status").lean().exec();
@@ -18,7 +19,7 @@ export const findWorkersForImport = (organizationId: Types.ObjectId) =>
 
 export const findRequirementTemplatesForImport = (organizationId: Types.ObjectId) =>
   RequirementTemplate.find({ organizationId })
-    .select("normalizedTrade requirements.name")
+    .select("industry requirements.name")
     .lean()
     .exec();
 
@@ -122,7 +123,7 @@ type TransactionOperations = {
   ): Promise<unknown>;
   findRequirementTemplate(
     organizationId: string,
-    normalizedTrade: string,
+    industry: Industry,
   ): ReturnType<typeof RequirementTemplate.findOne>;
   createRequirementTemplate(values: Record<string, unknown>): Promise<unknown>;
   saveRequirementTemplate(
@@ -154,7 +155,7 @@ export async function withImportTransaction<T>(
               organizationId: tenantId,
               name: row.name,
               normalizedName: row.normalizedName,
-              trade: row.trade,
+              industry: row.industry,
               contact: row.contact,
               email: row.email,
               phone: row.phone,
@@ -173,7 +174,7 @@ export async function withImportTransaction<T>(
               subcontractorId: row.subcontractorId,
               name: row.name,
               normalizedName: row.normalizedName,
-              trade: row.trade,
+              industry: row.industry,
               role: row.role,
               status: "active",
               createdBy: userId,
@@ -181,10 +182,8 @@ export async function withImportTransaction<T>(
             })),
             { session, ordered: true },
           ),
-        findRequirementTemplate: (tenantId, normalizedTrade) =>
-          RequirementTemplate.findOne({ organizationId: tenantId, normalizedTrade }).session(
-            session,
-          ),
+        findRequirementTemplate: (tenantId, industry) =>
+          RequirementTemplate.findOne({ organizationId: tenantId, industry }).session(session),
         createRequirementTemplate: async (values) =>
           RequirementTemplate.create([values], { session }),
         saveRequirementTemplate: async (template, userId) => {

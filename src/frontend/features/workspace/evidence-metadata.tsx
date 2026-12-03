@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   createEvidenceMetadata,
   listEvidenceMetadata,
@@ -9,6 +10,7 @@ import {
   type RequirementItem,
 } from "@/frontend/services/requirements";
 import { EmptyState } from "@/frontend/components/shared/empty-state";
+import { useWorkspaceState } from "@/frontend/features/workspace/workspace-state-provider";
 
 const field =
   "h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-body-small text-[var(--foreground)]";
@@ -18,16 +20,17 @@ export function EvidenceMetadataPanel({
   ownerType,
   ownerId,
   subcontractorId,
-  trade,
+  industry,
   editable,
 }: {
   organizationId: string;
   ownerType: "company" | "worker";
   ownerId: string;
   subcontractorId: string;
-  trade: string;
+  industry: string;
   editable: boolean;
 }) {
+  const { state } = useWorkspaceState();
   const [items, setItems] = useState<EvidenceMetadata[]>([]);
   const [requirements, setRequirements] = useState<RequirementItem[]>([]);
   const [requirementId, setRequirementId] = useState("");
@@ -35,8 +38,9 @@ export function EvidenceMetadataPanel({
   const [certificateNumber, setCertificateNumber] = useState("");
   const [issueDate, setIssueDate] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
-  const [notice, setNotice] = useState("");
+  const [noExpiry, setNoExpiry] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const eligibleRequirements = useMemo(
     () => requirements.filter((item) => item.scope === ownerType),
@@ -53,15 +57,18 @@ export function EvidenceMetadataPanel({
       .then(([evidence, checklist]) => {
         if (!active) return;
         setItems(evidence.records);
+        setLoadFailed(false);
         const template = checklist.templates.find(
-          (item) => item.trade.trim().toLowerCase() === trade.trim().toLowerCase(),
+          (item) => item.industry === industry,
         );
         setRequirements(template?.requirements ?? []);
         setRequirementId(template?.requirements.find((item) => item.scope === ownerType)?.id ?? "");
       })
       .catch((error: unknown) => {
-        if (active)
-          setNotice(error instanceof Error ? error.message : "Evidence could not be loaded.");
+        if (active) {
+          setLoadFailed(true);
+          toast.error(error instanceof Error ? error.message : "Evidence could not be loaded.");
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -69,12 +76,11 @@ export function EvidenceMetadataPanel({
     return () => {
       active = false;
     };
-  }, [organizationId, ownerId, ownerType, trade]);
+  }, [organizationId, ownerId, ownerType, industry]);
 
   async function save() {
     if (!selectedRequirement) return;
     setSaving(true);
-    setNotice("");
     try {
       const { record } = await createEvidenceMetadata(organizationId, {
         ownerType,
@@ -84,16 +90,18 @@ export function EvidenceMetadataPanel({
         issuer,
         certificateNumber,
         issueDate,
-        expiryDate: selectedRequirement.noExpiry ? "" : expiryDate,
+        noExpiry,
+        expiryDate: noExpiry ? "" : expiryDate,
       });
       setItems((current) => [record, ...current]);
       setIssuer("");
       setCertificateNumber("");
       setIssueDate("");
       setExpiryDate("");
-      setNotice("Evidence details saved.");
+      setNoExpiry(false);
+      toast.success("Evidence details saved.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Evidence details could not be saved.");
+      toast.error(error instanceof Error ? error.message : "Evidence details could not be saved.");
     } finally {
       setSaving(false);
     }
@@ -105,13 +113,8 @@ export function EvidenceMetadataPanel({
         {ownerType === "company" ? "Company evidence" : "Worker evidence"}
       </h2>
       <p className="text-body-small mt-2 text-[var(--muted)]">
-        Record issuer and certificate dates. File uploads and review are a later workflow.
+        Record the dates shown on each document, or mark that specific document as having no expiry. File uploads and review are a later workflow.
       </p>
-      {notice && (
-        <p role="status" className="text-body-small mt-3 text-[var(--muted)]">
-          {notice}
-        </p>
-      )}
       {loading ? (
         <EmptyState className="mt-4" title="Loading evidence details" />
       ) : items.length ? (
@@ -123,19 +126,25 @@ export function EvidenceMetadataPanel({
             >
               <strong className="text-body-small">{item.requirementName}</strong>
               <p className="text-metadata mt-1 text-[var(--muted)]">
+                Industry: {state.industries.find((option) => option.value === item.industry)?.label ?? item.industry}
+              </p>
+              <p className="text-metadata mt-1 text-[var(--muted)]">
                 {[item.issuer, item.certificateNumber && `Certificate ${item.certificateNumber}`]
                   .filter(Boolean)
                   .join(" · ") || "Issuer and certificate details not provided"}
               </p>
               <p className="text-metadata mt-1 text-[var(--muted)]">
                 Issued: {item.issueDate || "—"} · Expires:{" "}
-                {item.expiryDate || "No expiry / not provided"}
+                {item.noExpiry ? "No expiry / lifetime" : item.expiryDate || "Expiry not set"}
               </p>
             </article>
           ))}
         </div>
       ) : (
-        <EmptyState className="mt-4" title="No evidence details recorded" />
+        <EmptyState
+          className="mt-4"
+          title={loadFailed ? "No records to show" : "No evidence details recorded"}
+        />
       )}
       {editable && (
         <div className="mt-4 grid gap-3 border-t border-[var(--border)] pt-4 sm:grid-cols-2">
@@ -180,7 +189,21 @@ export function EvidenceMetadataPanel({
               onChange={(event) => setIssueDate(event.target.value)}
             />
           </label>
-          {!selectedRequirement?.noExpiry && (
+          <div className="sm:col-span-2">
+            <label className="text-body-small flex items-center gap-2 text-[var(--muted)]">
+              <input
+                type="checkbox"
+                checked={noExpiry}
+                onChange={(event) => {
+                  setNoExpiry(event.target.checked);
+                  if (event.target.checked) setExpiryDate("");
+                }}
+                className="accent-[#70f000]"
+              />
+              This document has no expiry (lifetime certificate)
+            </label>
+          </div>
+          {!noExpiry && (
             <label>
               <span className="text-metadata mb-1 block text-[var(--muted)]">Expiry date</span>
               <input
@@ -188,6 +211,7 @@ export function EvidenceMetadataPanel({
                 type="date"
                 min={issueDate || undefined}
                 value={expiryDate}
+                required
                 onChange={(event) => setExpiryDate(event.target.value)}
               />
             </label>
@@ -195,7 +219,12 @@ export function EvidenceMetadataPanel({
           <button
             type="button"
             onClick={() => void save()}
-            disabled={saving || !selectedRequirement}
+            disabled={
+              saving ||
+              !selectedRequirement ||
+              (!noExpiry && !expiryDate) ||
+              Boolean(issueDate && expiryDate && expiryDate < issueDate)
+            }
             className="text-body-small rounded-xl bg-[var(--accent)] px-4 py-2 font-semibold text-[#061626] disabled:opacity-50 sm:col-span-2"
           >
             {saving ? "Saving…" : "Save evidence details"}

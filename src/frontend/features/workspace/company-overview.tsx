@@ -47,7 +47,6 @@ export function CompanyOverview({
           <section key={label} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <span className="text-body-small flex items-center gap-2 text-[var(--muted)]"><Icon size={16} />{label}</span>
             <strong className="text-page-title mt-3 block">{count}</strong>
-            {recordsStatus === "unavailable" && <p className="text-metadata mt-2 text-[var(--muted)]">Workspace records unavailable.</p>}
           </section>
         ))}
       </div>
@@ -64,13 +63,13 @@ export function CompanyOverview({
           <div className="mt-4 divide-y divide-[var(--border)]">
             {subcontractors.slice(0, 5).map((company) => (
               <Link key={company.id} href={`${basePath}/subcontractors/${company.id}`} className="text-body-small flex justify-between gap-3 py-3">
-                <span>{company.name}<small className="text-metadata mt-1 block text-[var(--muted)]">{company.trade}</small></span>
+                <span>{company.name}<small className="text-metadata mt-1 block text-[var(--muted)]">{state.industries.find((item) => item.value === company.industry)?.label ?? company.industry}</small></span>
                 <span className="text-[var(--muted)]">{company.workers} workers</span>
               </Link>
             ))}
           </div>
         ) : (
-          <EmptyState className="mt-3" title={recordsStatus === "loading" ? "Loading records" : recordsStatus === "ready" ? "No subcontractors yet" : "Workspace records unavailable"} />
+          <EmptyState className="mt-3" title={recordsStatus === "loading" ? "Loading records" : recordsStatus === "ready" ? "No subcontractors yet" : "No records to show"} />
         )}
       </section>
       <p className="text-body-small mt-4 text-[var(--muted)]">Document evidence, review, expiry, activity, and reporting data will appear when those services are connected.</p>

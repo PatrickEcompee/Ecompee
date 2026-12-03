@@ -1,15 +1,14 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
 import { inviteTeamMember } from "@/frontend/services/team";
 
 export function InviteStaffForm({ organizationId }: { organizationId: string }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("contractor_reviewer");
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage("");
     setBusy(true);
     try {
       const result = await inviteTeamMember(
@@ -17,10 +16,10 @@ export function InviteStaffForm({ organizationId }: { organizationId: string }) 
         email,
         role as "contractor_admin" | "contractor_reviewer",
       );
-      setMessage(result.message);
+      toast.success(result.message);
       setEmail("");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to send invitation.");
+      toast.error(error instanceof Error ? error.message : "Unable to send invitation.");
     } finally {
       setBusy(false);
     }
@@ -55,11 +54,6 @@ export function InviteStaffForm({ organizationId }: { organizationId: string }) 
       >
         {busy ? "Sending…" : "Send invitation"}
       </button>
-      {message && (
-        <p role="status" className="text-body text-[var(--muted)]">
-          {message}
-        </p>
-      )}
     </form>
   );
 }

@@ -10,7 +10,13 @@ import { requireSession } from "@/backend/auth/session";
 import { apiError } from "@/backend/utils/api-response";
 
 export type TenantAccessResult =
-  | { allowed: true; organizationId: string; role: "contractor_admin" | "contractor_reviewer" }
+  | {
+      allowed: true;
+      organizationId: string;
+      role: "contractor_admin" | "contractor_reviewer";
+      isOwner: boolean;
+      ownerUserId: string | null;
+    }
   | { allowed: false; reason: "unauthenticated" | "forbidden" | "unavailable" };
 
 /** Resolve tenant access only from verified server-side memberships, never request claims. */
@@ -28,7 +34,13 @@ export function resolveTenantAccess(
     return { allowed: false, reason: "forbidden" };
   }
 
-  return { allowed: true, organizationId: membership.organizationId, role: membership.role };
+  return {
+    allowed: true,
+    organizationId: membership.organizationId,
+    role: membership.role,
+    isOwner: false,
+    ownerUserId: null,
+  };
 }
 
 /** Verify the active session, user, membership and organization from server-side records. */
@@ -54,20 +66,51 @@ export async function authorizeCurrentTenantAccess(
   const organizationId = new Types.ObjectId(requestedOrganizationId);
   try {
     const [organization, membership] = await Promise.all([
-      Organization.findOne({ _id: organizationId, status: "active" }).select("_id").lean().exec(),
+      Organization.findOne({ _id: organizationId, status: "active" })
+        .select("_id ownerUserId")
+        .lean()
+        .exec(),
       OrganizationMembership.findOne({
         organizationId,
         userId: auth.session.user.id,
         status: "active",
       })
-        .select("organizationId role")
+        .select("organizationId userId role")
         .lean()
         .exec(),
     ]);
 
     if (!organization || !membership) return { allowed: false, reason: "forbidden" };
 
-    const role = membership.role;
+    let ownerUserId = organization.ownerUserId?.toString() ?? null;
+    if (!ownerUserId) {
+      // Registration created the workspace owner's membership first in legacy records.
+      const firstMembership = await OrganizationMembership.findOne({ organizationId })
+        .sort({ createdAt: 1, _id: 1 })
+        .select("userId")
+        .lean()
+        .exec();
+      if (firstMembership) {
+        ownerUserId = firstMembership.userId.toString();
+        await Organization.updateOne(
+          {
+            _id: organizationId,
+            $or: [{ ownerUserId: { $exists: false } }, { ownerUserId: null }],
+          },
+          { $set: { ownerUserId: firstMembership.userId } },
+        ).exec();
+      }
+    }
+
+    let role = membership.role;
+    const isOwner = ownerUserId === auth.session.user.id;
+    if (isOwner && role === "contractor_reviewer") {
+      await OrganizationMembership.updateOne(
+        { organizationId, userId: membership.userId, status: "active" },
+        { $set: { role: "contractor_admin" } },
+      ).exec();
+      role = "contractor_admin";
+    }
     if (role !== "contractor_admin" && role !== "contractor_reviewer") {
       return { allowed: false, reason: "forbidden" };
     }
@@ -77,7 +120,14 @@ export async function authorizeCurrentTenantAccess(
       role,
       memberships: [{ organizationId: membership.organizationId.toString(), role }],
     };
-    return resolveTenantAccess(actor, requestedOrganizationId, permission);
+    const result = resolveTenantAccess(actor, requestedOrganizationId, permission);
+    if (!result.allowed) return result;
+
+    return {
+      ...result,
+      ownerUserId,
+      isOwner,
+    };
   } catch {
     return { allowed: false, reason: "unavailable" };
   }

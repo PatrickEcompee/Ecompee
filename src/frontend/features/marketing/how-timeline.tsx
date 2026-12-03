@@ -14,7 +14,7 @@ const steps = [
   {
     title: "Choose or edit the document requirements",
     description:
-      "Open the trade checklist as a starting point. Add, rename or remove requirements so the request matches the package you are letting.",
+      "Open the industry checklist as a starting point. Add, rename or remove requirements to match the evidence you need.",
     image: "/images/feature-company-evidence.png",
     alt: "Construction documents and safety helmet",
   },

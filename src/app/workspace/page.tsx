@@ -56,8 +56,15 @@ export default async function WorkspaceEntryPage({
                 <li key={workspace.id}>
                   <Link href={pageRoutes.workspaceForOrganization(workspace.id)}>
                     <span>{workspace.name}</span>
-                    <span className="workspace-access-role">
-                      {workspace.role === "contractor_admin" ? "Company Admin" : "Reviewer"}
+                    <span className="workspace-access-role flex items-center gap-2">
+                      {workspace.isOwner ? (
+                        <span className="rounded-full border border-[var(--accent)]/40 bg-green-950/50 px-2 py-1 text-xs font-semibold text-[var(--accent)]">
+                          Owner
+                        </span>
+                      ) : null}
+                      <span>
+                        {workspace.role === "contractor_admin" ? "Company Admin" : "Reviewer"}
+                      </span>
                     </span>
                   </Link>
                 </li>

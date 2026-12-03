@@ -4,6 +4,7 @@ import { Types } from "mongoose";
 import { requireSession } from "@/backend/auth/session";
 import { authorizeCurrentTenantAccess } from "@/backend/security/tenant-access";
 import * as recordsRepository from "./repository";
+import { resolveIndustryForOrganization } from "@/backend/modules/compliance/service";
 import {
   isDuplicateKeyError,
   normalizeName,
@@ -42,7 +43,7 @@ export async function listWorkers(
       ? {
           $or: [
             { name: { $regex: escapeRegex(search), $options: "i" } },
-            { trade: { $regex: escapeRegex(search), $options: "i" } },
+            { industry: { $regex: escapeRegex(search), $options: "i" } },
             { role: { $regex: escapeRegex(search), $options: "i" } },
           ],
         }
@@ -58,7 +59,7 @@ export async function listWorkers(
         {
           id: record._id.toString(),
           name: record.name,
-          trade: record.trade,
+          industry: record.industry,
           role: record.role,
           companyId: record.subcontractorId.toString(),
           company: company.name,
@@ -77,6 +78,9 @@ export async function createWorker(organizationId: string, input: WorkerInput) {
   if (!access.allowed) return access;
   const auth = await requireSession();
   if (!auth.authenticated) return { allowed: false as const, reason: "unauthenticated" as const };
+  const industry = await resolveIndustryForOrganization(access.organizationId, input.industry);
+  if (!industry)
+    return { allowed: false as const, reason: "invalid_industry" as const };
   const company = await recordsRepository.findActiveSubcontractor(
     access.organizationId,
     input.subcontractorId,
@@ -85,6 +89,7 @@ export async function createWorker(organizationId: string, input: WorkerInput) {
   try {
     const record = await recordsRepository.createWorkerRecord({
       ...input,
+      industry,
       organizationId: access.organizationId,
       normalizedName: normalizeName(input.name),
       createdBy: auth.user.id,
@@ -95,7 +100,7 @@ export async function createWorker(organizationId: string, input: WorkerInput) {
       record: {
         id: record.id,
         name: record.name,
-        trade: record.trade,
+        industry: record.industry,
         role: record.role,
         companyId: company._id.toString(),
         company: company.name,
@@ -121,6 +126,12 @@ export async function updateWorker(organizationId: string, workerId: string, inp
     workerId,
   );
   if (!current) return { allowed: false as const, reason: "not_found" as const };
+  const industry = input.industry
+    ? await resolveIndustryForOrganization(access.organizationId, input.industry, true)
+    : undefined;
+  if (input.industry && !industry) return { allowed: false as const, reason: "invalid_industry" as const };
+  if (industry && !(await resolveIndustryForOrganization(access.organizationId, input.industry!)) && current.industry !== industry)
+    return { allowed: false as const, reason: "invalid_industry" as const };
   const subcontractorId = input.subcontractorId ?? current.subcontractorId.toString();
   const company = await recordsRepository.findActiveSubcontractor(
     access.organizationId,
@@ -129,6 +140,7 @@ export async function updateWorker(organizationId: string, workerId: string, inp
   if (!company) return { allowed: false as const, reason: "subcontractor_not_found" as const };
   const update: Record<string, unknown> = {
     ...input,
+    ...(industry ? { industry } : {}),
     updatedBy: auth.user.id,
     subcontractorId: company._id,
   };
@@ -145,7 +157,7 @@ export async function updateWorker(organizationId: string, workerId: string, inp
       record: {
         id: record._id.toString(),
         name: record.name,
-        trade: record.trade,
+        industry: record.industry,
         role: record.role,
         companyId: company._id.toString(),
         company: company.name,

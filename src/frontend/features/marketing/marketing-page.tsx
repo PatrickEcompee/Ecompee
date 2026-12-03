@@ -86,7 +86,7 @@ const featureRows = [
     number: "06",
     title: "Reports and audit history",
     description:
-      "Filter by subcontractor, worker, trade, status and date. Export the rows you see. Awaiting Review is never counted as Accepted.",
+      "Filter by subcontractor, worker, industry, status and date. Export the rows you see. Awaiting Review is never counted as Accepted.",
     icon: FileChartColumn,
     image: "/images/feature-project-status.png",
     alt: "Construction workers coordinating on a project",
@@ -399,7 +399,7 @@ function FeaturesPage() {
                 ],
                 [
                   "Editable requirements",
-                  "Trade templates are starting points. Edit them before sending and confirm the final list with a qualified adviser.",
+                  "Industry templates are starting points. Edit them before sending and confirm the final list with a qualified adviser.",
                 ],
               ].map(([title, description]) => (
                 <li key={title} className="flex gap-3">
@@ -471,7 +471,7 @@ function HowItWorksPage() {
         <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-[rgb(112_240_0_/_22%)] bg-[#0b2522] p-6">
           <div>
             <h2 className="text-section-title font-[family-name:var(--font-display)] font-semibold tracking-[-0.04em]">
-              See the workflow on your own trades.
+              See the workflow across your industries.
             </h2>
             <p className="text-body-small mt-2 text-[var(--muted)]">
               Request a demo and we will walk through a contractor workspace with realistic
@@ -510,7 +510,7 @@ function PricingCards({ compact = false }: { compact?: boolean }) {
       name: "Professional",
       monthly: "€249",
       annual: "€199",
-      description: "For growing contractors managing multiple trades and reviewers.",
+      description: "For growing contractors managing multiple industries and reviewers.",
       features: [
         "Unlimited subcontractors",
         "Custom requirement templates",
@@ -708,7 +708,7 @@ function PricingPage() {
       </section>
       <section className="public-section centered-cta">
         <h2>Need a managed rollout?</h2>
-        <p>Tell us about your trades, teams and current document process.</p>
+        <p>Tell us about your industries, teams and current document process.</p>
         <BrandButton href="/contact#demo">
           Request a demo <ArrowRight size={15} />
         </BrandButton>
@@ -802,7 +802,7 @@ function ContactPage() {
                   <textarea
                     className={`${fieldClass} min-h-[100px] resize-y py-3`}
                     name="message"
-                    placeholder="Trades, number of subcontractors, current document process..."
+                    placeholder="Industries, number of subcontractors, current document process..."
                   />
                 </label>
               </div>

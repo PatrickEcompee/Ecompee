@@ -8,12 +8,14 @@ import { StatusBadge } from "@/frontend/features/workspace/data-grid";
 
 export function SubcontractorsOverview({
   basePath,
+  editable,
   onAdd,
   onArchive,
   onImport,
   recordsStatus = "ready",
 }: {
   basePath: string;
+  editable: boolean;
   onAdd: () => void;
   onArchive: (id: string) => void;
   onImport?: () => void;
@@ -21,15 +23,26 @@ export function SubcontractorsOverview({
 }) {
   const { state } = useWorkspaceState();
   const [query, setQuery] = useState("");
-  const [trade, setTrade] = useState("All trades");
+  const [industry, setIndustry] = useState("All industries");
   const [archived, setArchived] = useState(false);
+  const normalizedQuery = query.trim().toLowerCase();
   const companies = state.subcontractors.filter(
-    (sub) =>
-      (archived ? sub.status === "Archived" : sub.status !== "Archived") &&
-      (trade === "All trades" || sub.trade === trade) &&
-      `${sub.name} ${sub.trade} ${sub.contact} ${sub.email}`
+    (sub) => {
+      const matchesCompany = `${sub.name} ${sub.industry} ${sub.contact} ${sub.email}`
         .toLowerCase()
-        .includes(query.toLowerCase()),
+        .includes(normalizedQuery);
+      const matchesWorker =
+        normalizedQuery.length > 0 &&
+        state.workers.some(
+          (worker) =>
+            worker.companyId === sub.id && worker.name.toLowerCase().includes(normalizedQuery),
+        );
+      return (
+        (archived ? sub.status === "Archived" : sub.status !== "Archived") &&
+        (industry === "All industries" || sub.industry === industry) &&
+        (matchesCompany || matchesWorker)
+      );
+    },
   );
   return (
     <>
@@ -38,12 +51,12 @@ export function SubcontractorsOverview({
           <p className="eyebrow">COMPANY EVIDENCE</p>
           <h1>Subcontractors</h1>
           <p>
-            Company records, trade activity and the evidence pack that sits behind each
+            Company records and the evidence pack that sits behind each
             subcontractor.
           </p>
         </div>
         <div className="flex gap-2">
-          {onImport && (
+          {editable && onImport && (
             <button
               type="button"
               onClick={onImport}
@@ -52,13 +65,15 @@ export function SubcontractorsOverview({
               Import records
             </button>
           )}
-          <button
-            type="button"
-            onClick={onAdd}
-            className="text-button inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-3 text-[#061626]"
-          >
-            <Plus size={16} /> Add subcontractor
-          </button>
+          {editable && (
+            <button
+              type="button"
+              onClick={onAdd}
+              className="text-button inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-3 text-[#061626]"
+            >
+              <Plus size={16} /> Add subcontractor
+            </button>
+          )}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
@@ -73,14 +88,14 @@ export function SubcontractorsOverview({
           />
         </label>
         <select
-          aria-label="Trade"
-          value={trade}
-          onChange={(e) => setTrade(e.target.value)}
+          aria-label="Industry"
+          value={industry}
+          onChange={(e) => setIndustry(e.target.value)}
           className="text-body-small h-10 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3"
         >
-          <option>All trades</option>
-          {Array.from(new Set(state.subcontractors.map((s) => s.trade))).map((t) => (
-            <option key={t}>{t}</option>
+          <option>All industries</option>
+          {state.industries.map((item) => (
+            <option key={item.value} value={item.value}>{item.label}</option>
           ))}
         </select>
         <div className="flex rounded-xl bg-[var(--surface-raised)] p-1">
@@ -129,7 +144,7 @@ export function SubcontractorsOverview({
                       {sub.name}
                     </Link>
                     <small className="text-metadata mt-1 block text-[var(--muted)]">
-                      {sub.trade} · {sub.workers} workers
+                      {state.industries.find((item) => item.value === sub.industry)?.label ?? sub.industry} · {sub.workers} workers
                     </small>
                   </td>
                   <td className="text-metadata px-4 text-[var(--muted)]">
@@ -150,7 +165,7 @@ export function SubcontractorsOverview({
                   </td>
                   <td className="px-4">
                     <span className="flex gap-3">
-                      {!archived && (
+                      {editable && !archived && (
                         <button
                           type="button"
                           aria-label={`Archive ${sub.name}`}
@@ -179,10 +194,7 @@ export function SubcontractorsOverview({
                 ? "Loading subcontractors"
                 : recordsStatus === "ready"
                   ? "No subcontractors found"
-                  : "Subcontractor data unavailable"
-            }
-            description={
-              recordsStatus === "unavailable" ? "Records could not be loaded." : undefined
+                  : "No records to show"
             }
           />
         )}

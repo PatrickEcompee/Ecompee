@@ -27,14 +27,14 @@ export function WorkersOverview({
 }) {
   const { state } = useWorkspaceState();
   const [query, setQuery] = useState("");
-  const [trade, setTrade] = useState("All trades");
+  const [industry, setIndustry] = useState("All industries");
   const [archived, setArchived] = useState(initialArchived);
   const workers = state.workers
     .filter((worker) => (archived ? worker.status === "Archived" : worker.status === "Active"))
     .filter(
       (w) =>
-        `${w.name} ${w.trade} ${w.company}`.toLowerCase().includes(query.toLowerCase()) &&
-        (trade === "All trades" || w.trade === trade),
+        `${w.name} ${w.industry} ${w.company}`.toLowerCase().includes(query.toLowerCase()) &&
+        (industry === "All industries" || w.industry === industry),
     );
   return (
     <>
@@ -75,19 +75,19 @@ export function WorkersOverview({
             aria-label="Search workers"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search worker, trade or subcontractor"
+            placeholder="Search worker, industry or subcontractor"
             className="text-body-small h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] pl-9 outline-none focus:border-[var(--accent)]"
           />
         </label>
         <select
-          aria-label="Trade"
-          value={trade}
-          onChange={(e) => setTrade(e.target.value)}
+          aria-label="Industry"
+          value={industry}
+          onChange={(e) => setIndustry(e.target.value)}
           className="text-body-small h-10 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3"
         >
-          <option>All trades</option>
-          {Array.from(new Set(state.workers.map((w) => w.trade))).map((t) => (
-            <option key={t}>{t}</option>
+          <option>All industries</option>
+          {state.industries.map((item) => (
+            <option key={item.value} value={item.value}>{item.label}</option>
           ))}
         </select>
         <div className="flex rounded-xl bg-[var(--surface-raised)] p-1">
@@ -109,7 +109,7 @@ export function WorkersOverview({
           ? `${workers.length} workers shown`
           : recordsStatus === "loading"
             ? "Loading workers"
-            : "Worker data unavailable"}
+            : "— workers shown"}
       </p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {workers.map((w) => (
@@ -132,7 +132,7 @@ export function WorkersOverview({
               <StatusBadge status={w.status} />
             </div>
             <p className="text-metadata mt-4 truncate text-[var(--muted)]">
-              {w.company} · {w.trade}
+              {w.company} · {state.industries.find((item) => item.value === w.industry)?.label ?? w.industry}
             </p>
             <div className="mt-4 grid grid-cols-3 gap-2">
               {[
@@ -187,12 +187,10 @@ export function WorkersOverview({
                 ? archived
                   ? "No archived workers"
                   : "No workers found"
-                : "Worker data unavailable"
+                : "No records to show"
           }
           description={
-            recordsStatus === "unavailable"
-              ? "Records could not be loaded."
-              : "No workers match the selected filters."
+            recordsStatus === "ready" ? "No workers match the selected filters." : undefined
           }
         />
       )}

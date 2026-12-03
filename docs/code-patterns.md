@@ -26,7 +26,7 @@ src/
 │   │   ├── internal/ready/route.ts
 │   │   └── v1/
 │   │       ├── auth/{accept-invitation,forgot-password,register,resend-verification,reset-password,resume-registration,verify-registration}/route.ts
-│   │       ├── admin/requirements/{route.ts,[trade]/route.ts}
+│   │       ├── admin/requirements/{route.ts,[templateId]/route.ts}
 │   │       └── organizations/[organizationId]/
 │   │           ├── compliance/requirements/{route.ts,[templateId]/route.ts}
 │   │           ├── imports/{route.ts,template/route.ts,[importId]/confirm/route.ts}

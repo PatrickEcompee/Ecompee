@@ -18,7 +18,7 @@ export const createWorkerRecord = (values: Record<string, unknown>) => Worker.cr
 
 export const findActiveWorkerSubcontractor = (organizationId: string, workerId: string) =>
   Worker.findOne({ _id: workerId, organizationId, status: "active" })
-    .select("subcontractorId")
+    .select("subcontractorId industry")
     .lean()
     .exec();
 
@@ -28,7 +28,7 @@ export const updateWorkerRecord = (
   values: Record<string, unknown>,
 ) =>
   Worker.findOneAndUpdate({ _id: workerId, organizationId, status: "active" }, values, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   })
     .lean()

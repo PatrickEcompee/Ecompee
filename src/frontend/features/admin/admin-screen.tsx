@@ -25,7 +25,6 @@ import { EmptyState } from "@/frontend/components/shared/empty-state";
 import { SignOutDialog } from "@/frontend/components/shared/sign-out-dialog";
 import { AdminSettings } from "./admin-settings";
 import { AdminUsers } from "./admin-users";
-import { AdminRequirements } from "./admin-requirements";
 
 const navigation = [
   {
@@ -36,7 +35,6 @@ const navigation = [
       ["Users & Roles", "users", UsersRound],
       ["Subscriptions & Plans", "subscriptions", CreditCard],
       ["Document Status", "document-status", FileText],
-      ["Requirement Library", "requirements", ClipboardList],
     ],
   },
   {
@@ -320,7 +318,6 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
   const [plan, setPlan] = useState("All plans");
   const [subscriptionFilter, setSubscriptionFilter] = useState("All");
   const [documentFilter, setDocumentFilter] = useState("All documents");
-  const [notice, setNotice] = useState("");
   const name = userName || "Signed-in user";
   const filtered = organizations.filter(
     (org) =>
@@ -347,9 +344,7 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
   ]);
   const ranges = ["30 days", "90 days", "12 months"];
   let content: ReactNode;
-  if (page === "requirements") {
-    content = <AdminRequirements />;
-  } else if (page === "overview") {
+  if (page === "overview") {
     content = (
       <>
         <Heading
@@ -942,14 +937,6 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
         <div className="text-metadata mb-2 text-right text-[var(--muted)]">
           Platform data is not connected to this screen
         </div>
-        {notice && (
-          <div role="status" className="text-body-small mb-4 rounded-lg bg-green-950 p-3">
-            {notice}{" "}
-            <button onClick={() => setNotice("")} className="ml-2 underline">
-              Dismiss
-            </button>
-          </div>
-        )}
         {content}
       </main>
     </div>

@@ -31,6 +31,8 @@ export async function PATCH(
       parsed.data,
     );
     if (!result.allowed) {
+      if (result.reason === "invalid_industry")
+        return apiError("VALIDATION_ERROR", "Choose an industry configured for this workspace.", 400);
       if (result.reason === "duplicate")
         return apiError(
           "CONFLICT",

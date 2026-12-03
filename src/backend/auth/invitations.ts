@@ -13,13 +13,17 @@ import { getServerEnv } from "@/config/env";
 import { isDuplicateKeyError } from "@/backend/modules/shared/record-utils";
 import { registrationSchema } from "@/shared/validations/auth";
 import { Types } from "mongoose";
-
+async function authorizeWorkspaceOwner(organizationId: string) {
+  const access = await authorizeCurrentTenantAccess(organizationId, "users:invite");
+  if (!access.allowed || access.isOwner) return access;
+  return { allowed: false as const, reason: "forbidden" as const };
+}
 export async function inviteStaff(
   organizationId: string,
   email: string,
   role: "contractor_admin" | "contractor_reviewer",
 ) {
-  const access = await authorizeCurrentTenantAccess(organizationId, "users:invite");
+  const access = await authorizeWorkspaceOwner(organizationId);
   if (!access.allowed) return access;
   const env = getServerEnv();
   const base = new URL(env.APP_URL);
@@ -79,7 +83,7 @@ export async function inviteStaff(
 }
 
 export async function getTeam(organizationId: string) {
-  const access = await authorizeCurrentTenantAccess(organizationId, "users:invite");
+  const access = await authorizeWorkspaceOwner(organizationId);
   if (!access.allowed) return access;
   const [memberships, invitations] = await Promise.all([
     OrganizationMembership.find({ organizationId: access.organizationId })
@@ -110,6 +114,7 @@ export async function getTeam(organizationId: string) {
               email: user.email,
               role: item.role,
               status: item.status,
+              isOwner: item.userId.toString() === access.ownerUserId,
               joinedAt: item.createdAt,
             },
           ]
@@ -130,9 +135,11 @@ export async function updateTeamMember(
   memberId: string,
   input: { role?: "contractor_admin" | "contractor_reviewer"; status?: "active" | "suspended" },
 ) {
-  const access = await authorizeCurrentTenantAccess(organizationId, "users:invite");
+  const access = await authorizeWorkspaceOwner(organizationId);
   if (!access.allowed) return access;
   if (!Types.ObjectId.isValid(memberId))
+    return { allowed: false as const, reason: "forbidden" as const };
+  if (memberId === access.ownerUserId)
     return { allowed: false as const, reason: "forbidden" as const };
   const membership = await OrganizationMembership.findOne({
     organizationId: access.organizationId,
@@ -162,7 +169,7 @@ export async function updateTeamMember(
 }
 
 export async function revokeTeamInvitation(organizationId: string, invitationId: string) {
-  const access = await authorizeCurrentTenantAccess(organizationId, "users:invite");
+  const access = await authorizeWorkspaceOwner(organizationId);
   if (!access.allowed) return access;
   if (!Types.ObjectId.isValid(invitationId))
     return { allowed: false as const, reason: "forbidden" as const };
@@ -286,6 +293,8 @@ export async function acceptInvitation(
   await Invitation.deleteOne({ _id: invitation._id, tokenHash }).exec();
   return {
     email: invitation.email,
-    sessionMatchesInvite: Boolean(existing && current.authenticated && current.user.id === existing._id.toString()),
+    sessionMatchesInvite: Boolean(
+      existing && current.authenticated && current.user.id === existing._id.toString(),
+    ),
   };
 }

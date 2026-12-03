@@ -45,8 +45,6 @@ export async function POST(
     if (!result.allowed) {
       if (result.reason === "requirement_not_found")
         return apiError("VALIDATION_ERROR", "Select a requirement assigned to this record.", 400);
-      if (result.reason === "expiry_not_applicable")
-        return apiError("VALIDATION_ERROR", "This requirement is marked as having no expiry.", 400);
       if (result.reason === "not_found")
         return apiError("NOT_FOUND", "Evidence owner was not found.", 404);
       if (result.reason === "invalid_owner")

@@ -10,5 +10,6 @@ export default async function Page({ params }: { params: Promise<{ organizationI
     if (access.reason === "unauthenticated") redirect(pageRoutes.login);
     notFound();
   }
+  if (!access.isOwner) notFound();
   return <TeamOverview organizationId={access.organizationId} />;
 }

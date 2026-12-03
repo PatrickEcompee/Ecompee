@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Building2 } from "lucide-react";
+import { useState } from "react";
+import { Building2, Send } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -10,7 +11,8 @@ import {
 import { useWorkspaceState } from "@/frontend/features/workspace/workspace-state-provider";
 import { WorkersOverview } from "@/frontend/features/workspace/workers-overview";
 import type { WorkspaceWorker } from "@/frontend/features/workspace/workspace-state";
-import { EvidenceMetadataPanel } from "@/frontend/features/workspace/evidence-metadata";
+import { EmptyState } from "@/frontend/components/shared/empty-state";
+import { RequestDocumentsDialog } from "@/frontend/features/workspace/request-documents-dialog";
 export function WorkerDetail({
   worker,
   basePath,
@@ -29,6 +31,7 @@ export function WorkerDetail({
   onArchive: (id: string) => void;
 }) {
   const router = useRouter();
+  const [requestOpen, setRequestOpen] = useState(false);
   const { state } = useWorkspaceState();
   const company = state.subcontractors.find((s) => s.id === worker.companyId);
   return (
@@ -80,32 +83,41 @@ export function WorkerDetail({
             <div className="text-body-small mt-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3">
               {worker.company}
               <small className="mt-1 block text-[var(--muted)]">
-                {company?.trade} · {company?.contact}
+                {state.industries.find((item) => item.value === company?.industry)?.label ?? company?.industry} · {company?.contact}
               </small>
             </div>
-            <div className="mt-5">
-              <EvidenceMetadataPanel
-                organizationId={organizationId}
-                ownerType="worker"
-                ownerId={worker.id}
-                subcontractorId={worker.companyId}
-                trade={worker.trade}
-                editable={canEdit && worker.status === "Active"}
+            <section className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <h2 className="text-card-title font-semibold">Worker evidence</h2>
+              <p className="text-body-small mt-2 text-[var(--muted)]">
+                Worker documents submitted through a request will appear here for review.
+              </p>
+              <EmptyState
+                className="mt-3"
+                title="No worker documents received"
+                description="Request documents from this worker to collect training and competency evidence."
               />
-            </div>
-            {canEdit && (
+            </section>
+            {canEdit && worker.status === "Active" && (
               <button
                 type="button"
-                disabled
-                title="Document request workflow is unavailable"
-                className="text-body-small mt-6 w-full rounded-xl bg-[var(--accent)] px-4 py-3 font-semibold text-[#061626] opacity-50"
+                onClick={() => setRequestOpen(true)}
+                className="text-body-small mt-5 w-full rounded-xl bg-[var(--accent)] px-4 py-3 font-semibold text-[#061626]"
               >
+                <Send size={14} className="mr-2 inline" />
                 Request worker documents
               </button>
             )}
           </div>
         </DialogContent>
       </Dialog>
+      {requestOpen && (
+        <RequestDocumentsDialog
+          open
+          onOpenChange={setRequestOpen}
+          organizationId={organizationId}
+          target={{ ownerType: "worker", worker, company }}
+        />
+      )}
     </>
   );
 }

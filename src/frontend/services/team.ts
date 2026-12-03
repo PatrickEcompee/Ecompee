@@ -7,6 +7,7 @@ export type TeamMember = {
   email: string;
   role: "contractor_admin" | "contractor_reviewer";
   status: "active" | "suspended" | "invited";
+  isOwner: boolean;
   joinedAt: string;
 };
 export type TeamInvitation = {

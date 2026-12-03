@@ -3,6 +3,7 @@ import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
 import { postAuth } from "@/frontend/services/auth";
 
 type InvitationResponse = {
@@ -15,7 +16,6 @@ export function AcceptInvitation() {
   const [existing, setExisting] = useState(false);
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [canOpenDashboard, setCanOpenDashboard] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -23,7 +23,6 @@ export function AcceptInvitation() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setMessage("");
     try {
       const token = new URLSearchParams(window.location.search).get("token");
       const result = await postAuth<InvitationResponse>("accept-invitation", {
@@ -33,12 +32,12 @@ export function AcceptInvitation() {
       });
       const invitation = result.payload?.data;
       if (!result.ok || !invitation?.email) {
-        setMessage(result.payload?.error?.message ?? "Unable to accept invitation.");
+        toast.error(result.payload?.error?.message ?? "Unable to accept invitation.");
         return;
       }
 
       setAccepted(true);
-      setMessage(invitation.message ?? "Invitation accepted.");
+      toast.success(invitation.message ?? "Invitation accepted.");
       window.history.replaceState(null, "", "/invite");
 
       if (invitation.sessionMatchesInvite) {
@@ -55,15 +54,15 @@ export function AcceptInvitation() {
         if (signInResult?.ok && !signInResult.error) {
           setCanOpenDashboard(true);
         } else {
-          setMessage("Invitation accepted. Sign in to open your workspace.");
+          toast.info("Invitation accepted. Sign in to open your workspace.");
         }
       } catch {
-        setMessage("Invitation accepted. Sign in to open your workspace.");
+        toast.info("Invitation accepted. Sign in to open your workspace.");
       } finally {
         setPassword("");
       }
     } catch {
-      setMessage("Unable to accept invitation. Please try again.");
+      toast.error("Unable to accept invitation. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -75,9 +74,6 @@ export function AcceptInvitation() {
         <h1 className="text-page-title font-semibold">Accept invitation</h1>
         {accepted ? (
           <>
-            <p role="status" className="text-body text-[var(--muted)]">
-              {message}
-            </p>
             {canOpenDashboard ? (
               <button
                 type="button"
@@ -144,11 +140,6 @@ export function AcceptInvitation() {
                 {busy ? "Please wait…" : "Accept invitation"}
               </button>
             </form>
-            {message && (
-              <p role="status" className="text-body text-[var(--muted)]">
-                {message}
-              </p>
-            )}
             <Link href="/login" className="text-body text-[var(--accent)]">
               Go to sign in
             </Link>

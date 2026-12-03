@@ -2,7 +2,7 @@ import {
   createRequirementTemplate,
   listRequirementTemplates,
 } from "@/backend/modules/compliance/service";
-import { newTradeSchema } from "@/backend/modules/records/validation";
+import { newIndustrySchema } from "@/backend/modules/records/validation";
 import { tenantAccessErrorResponse } from "@/backend/security/tenant-access";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";
 
@@ -31,13 +31,15 @@ export async function POST(
   } catch {
     return apiError("VALIDATION_ERROR", "Invalid request body.", 400);
   }
-  const parsed = newTradeSchema.safeParse(body);
-  if (!parsed.success) return apiError("VALIDATION_ERROR", "Enter a valid trade name.", 400);
+  const parsed = newIndustrySchema.safeParse(body);
+  if (!parsed.success) return apiError("VALIDATION_ERROR", "Choose a supported industry.", 400);
   try {
     const result = await createRequirementTemplate(organizationId, parsed.data);
     if (!result.allowed) {
+      if (result.reason === "invalid_industry")
+        return apiError("VALIDATION_ERROR", "Choose an industry configured for this workspace.", 400);
       if (result.reason === "duplicate")
-        return apiError("CONFLICT", "A checklist already exists for this trade.", 409);
+        return apiError("CONFLICT", "A checklist already exists for this industry.", 409);
       return tenantAccessErrorResponse(result)!;
     }
     return apiSuccess({ template: result.template }, 201);

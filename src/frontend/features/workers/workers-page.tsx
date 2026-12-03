@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
 import { Archive, Plus } from "lucide-react";
 import { Button } from "@/frontend/components/ui/button";
 import {
@@ -18,6 +19,7 @@ import {
   listWorkers,
   type WorkerRecord,
 } from "@/frontend/services/workers";
+import { industryOptions } from "@/shared/validations/industry";
 
 export function WorkersPage({
   organizationId,
@@ -31,9 +33,9 @@ export function WorkersPage({
   const [status, setStatus] = useState<"active" | "archived">("active");
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [form, setForm] = useState({ name: "", trade: "", role: "", subcontractorId: "" });
+  const [form, setForm] = useState({ name: "", industry: "construction", role: "", subcontractorId: "" });
 
   const refresh = useCallback(async () => {
     try {
@@ -43,9 +45,10 @@ export function WorkersPage({
       ]);
       setWorkers(workerResult.workers);
       setCompanies(companyResult.subcontractors);
-      setError("");
+      setLoadFailed(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Workers could not be loaded.");
+      setLoadFailed(true);
+      toast.error(cause instanceof Error ? cause.message : "Workers could not be loaded.");
     }
   }, [organizationId, status]);
 
@@ -56,12 +59,14 @@ export function WorkersPage({
         if (active) {
           setWorkers(workerResult.workers);
           setCompanies(companyResult.subcontractors);
-          setError("");
+          setLoadFailed(false);
         }
       })
       .catch((cause: unknown) => {
-        if (active)
-          setError(cause instanceof Error ? cause.message : "Workers could not be loaded.");
+        if (active) {
+          setLoadFailed(true);
+          toast.error(cause instanceof Error ? cause.message : "Workers could not be loaded.");
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -77,10 +82,11 @@ export function WorkersPage({
     try {
       await createWorker(organizationId, form);
       setOpen(false);
-      setForm({ name: "", trade: "", role: "", subcontractorId: "" });
+      setForm({ name: "", industry: "construction", role: "", subcontractorId: "" });
+      toast.success("Worker added.");
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Worker could not be saved.");
+      toast.error(cause instanceof Error ? cause.message : "Worker could not be saved.");
     } finally {
       setSaving(false);
     }
@@ -89,9 +95,10 @@ export function WorkersPage({
   async function archive(worker: WorkerRecord) {
     try {
       await archiveWorker(organizationId, worker.id);
+      toast.success("Worker archived.");
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Worker could not be archived.");
+      toast.error(cause instanceof Error ? cause.message : "Worker could not be archived.");
     }
   }
 
@@ -121,17 +128,12 @@ export function WorkersPage({
           </button>
         ))}
       </div>
-      {error && (
-        <p role="alert" className="text-body-small mb-3 text-red-400">
-          {error}
-        </p>
-      )}
       {loading ? (
         <p className="text-body-small text-[var(--muted)]">Loading workers…</p>
       ) : workers.length === 0 ? (
         <EmptyState
-          title="No workers yet"
-          description="Add a worker and link them to a subcontractor."
+          title={loadFailed ? "No records to show" : "No workers yet"}
+          description={loadFailed ? undefined : "Add a worker and link them to a subcontractor."}
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
@@ -141,7 +143,7 @@ export function WorkersPage({
                 {[
                   "Worker",
                   "Role",
-                  "Trade",
+                  "Industry",
                   "Subcontractor",
                   "Status",
                   ...(canManage ? [""] : []),
@@ -160,7 +162,7 @@ export function WorkersPage({
                 <tr key={worker.id} className="border-b border-[var(--border)]/50">
                   <td className="text-body-small px-4 py-4">{worker.name}</td>
                   <td className="text-body-small px-4">{worker.role}</td>
-                  <td className="text-body-small px-4">{worker.trade}</td>
+                  <td className="text-body-small px-4">{industryOptions.find((item) => item.value === worker.industry)?.label}</td>
                   <td className="text-body-small px-4">{worker.company}</td>
                   <td className="text-body-small px-4">{worker.status}</td>
                   {canManage && (
@@ -205,12 +207,10 @@ export function WorkersPage({
                 />
               </label>
               <label className="text-body-small grid gap-1">
-                Trade
-                <Input
-                  required
-                  value={form.trade}
-                  onChange={(event) => setForm({ ...form, trade: event.target.value })}
-                />
+                Industry
+                <select required value={form.industry} onChange={(event) => setForm({ ...form, industry: event.target.value })} className="h-10 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3">
+                  {industryOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                </select>
               </label>
               <label className="text-body-small grid gap-1">
                 Subcontractor
@@ -230,11 +230,6 @@ export function WorkersPage({
                     ))}
                 </select>
               </label>
-              {error && (
-                <p role="alert" className="text-body-small text-red-400">
-                  {error}
-                </p>
-              )}
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
                   Cancel

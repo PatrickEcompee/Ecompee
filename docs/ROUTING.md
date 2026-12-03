@@ -18,7 +18,7 @@ Most `/workspace/[organizationId]/...` pages are thin wrappers that pass the org
 
 `/workspace` resolves the current user's organizations and selects the sole organization or presents a workspace chooser. The organization ID in the URL is a requested tenant scope, never proof of access. Route guards do not replace authorization in each API operation.
 
-Platform routes use the parallel `PlatformDashboard` server wrapper, which requires `platform_super_admin` and renders `AdminScreen` with a route segment. The dashboard and navigation are available; only `/admin/requirements` currently has connected data operations. Other platform panels show empty/unavailable states until their milestone APIs exist; they do not load customer sample records. `/admin/requirements` is connected: `AdminScreen` renders `AdminRequirements`, whose API uses `/api/v1/admin/requirements` to manage the platform starter requirement library.
+Platform routes use the parallel `PlatformDashboard` server wrapper, which requires `platform_super_admin` and renders `AdminScreen` with a route segment. Platform dashboard panels show unavailable states until their milestone APIs exist; they do not load customer sample records. Industry checklists are configured inside each tenant workspace and are not seeded from a platform requirement library.
 
 ## Current route groups
 

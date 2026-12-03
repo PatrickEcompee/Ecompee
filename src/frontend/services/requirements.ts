@@ -1,18 +1,15 @@
 import { apiRequest, jsonBody } from "@/frontend/lib/api-client";
 import { apiRoutes } from "@/shared/routes/api";
+import type { Industry } from "@/shared/validations/industry";
 
 export type RequirementItem = {
   id: string;
   name: string;
-  type: string;
   scope: "company" | "worker";
-  noExpiry: boolean;
-  renewalMonths?: number;
 };
 export type RequirementTemplate = {
   id: string;
-  trade: string;
-  isStarter: boolean;
+  industry: Industry;
   requirements: RequirementItem[];
   usedBy: number;
 };
@@ -24,10 +21,11 @@ export type EvidenceMetadata = {
   workerId: string | null;
   requirementId: string;
   requirementName: string;
-  requirementType: string;
+  industry: Industry;
   issuer: string;
   certificateNumber: string;
   issueDate: string;
+  noExpiry: boolean;
   expiryDate: string;
 };
 
@@ -37,10 +35,10 @@ export async function listRequirementTemplates(organizationId: string) {
   );
 }
 
-export async function createRequirementTemplate(organizationId: string, trade: string) {
+export async function createRequirementTemplate(organizationId: string, industry: Industry) {
   return apiRequest<{ template: RequirementTemplate }>(
     apiRoutes.organization(organizationId).requirements(),
-    { method: "POST", body: jsonBody({ trade }) },
+    { method: "POST", body: jsonBody({ industry }) },
   );
 }
 
@@ -75,6 +73,7 @@ export async function createEvidenceMetadata(
     issuer: string;
     certificateNumber: string;
     issueDate: string;
+    noExpiry: boolean;
     expiryDate: string;
   },
 ) {

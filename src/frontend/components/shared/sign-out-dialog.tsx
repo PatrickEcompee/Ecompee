@@ -2,6 +2,7 @@
 
 import { signOut } from "next-auth/react";
 import { useState } from "react";
+import { toast } from "sonner";
 import type { ReactNode } from "react";
 import { LogOut } from "lucide-react";
 import {
@@ -23,7 +24,6 @@ type SignOutDialogProps = {
 export function SignOutDialog({ open: controlledOpen, onOpenChange, trigger }: SignOutDialogProps) {
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [error, setError] = useState("");
   const dialogOpen = controlledOpen ?? open;
 
   function handleOpenChange(nextOpen: boolean) {
@@ -33,12 +33,10 @@ export function SignOutDialog({ open: controlledOpen, onOpenChange, trigger }: S
 
   async function confirmSignOut() {
     setSigningOut(true);
-    setError("");
-
     try {
       await signOut({ callbackUrl: "/login" });
     } catch {
-      setError("Could not sign out. Please try again.");
+      toast.error("Could not sign out. Please try again.");
       setSigningOut(false);
     }
   }
@@ -70,11 +68,6 @@ export function SignOutDialog({ open: controlledOpen, onOpenChange, trigger }: S
           <DialogDescription className="text-body-small max-w-[38ch] leading-6 text-[var(--muted)]">
             You’ll be signed out of ECOMPEE and returned to the login page.
           </DialogDescription>
-          {error && (
-            <p role="alert" className="text-body-small mt-4 text-[var(--danger)]">
-              {error}
-            </p>
-          )}
         </div>
         <div className="flex flex-col-reverse gap-2 border-t border-[var(--border)] bg-[var(--surface-raised)] p-4 sm:flex-row sm:justify-end sm:px-6">
           <DialogClose asChild>

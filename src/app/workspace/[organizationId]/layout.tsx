@@ -39,6 +39,7 @@ export default async function TenantWorkspaceLayout({
     <WorkspaceStateProvider key={access.organizationId}>
       <WorkspaceShell
         role={role}
+        isWorkspaceOwner={access.isOwner}
         basePath={basePath}
         workspaceName={organization.name}
         userName={session?.user?.name}

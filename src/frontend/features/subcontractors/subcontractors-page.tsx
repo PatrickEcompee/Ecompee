@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
 import { Archive, Plus, Search } from "lucide-react";
 import { Button } from "@/frontend/components/ui/button";
 import {
@@ -18,15 +19,16 @@ import {
   saveSubcontractor,
   type SubcontractorRecord,
 } from "@/frontend/services/subcontractors";
+import { industryOptions, type Industry } from "@/shared/validations/industry";
 
 type Props = { organizationId: string; basePath: string };
 type FormValues = Pick<
   SubcontractorRecord,
-  "name" | "trade" | "contact" | "email" | "phone" | "address" | "notes"
+  "name" | "industry" | "contact" | "email" | "phone" | "address" | "notes"
 >;
 const emptyForm: FormValues = {
   name: "",
-  trade: "",
+  industry: "construction",
   contact: "",
   email: "",
   phone: "",
@@ -42,16 +44,17 @@ export function SubcontractorsPage({ organizationId, basePath }: Props) {
   const [editing, setEditing] = useState<SubcontractorRecord | null>(null);
   const [form, setForm] = useState<FormValues>(emptyForm);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
     try {
       const result = await listSubcontractors(organizationId, status);
       setRecords(result.subcontractors);
-      setError("");
+      setLoadFailed(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Subcontractors could not be loaded.");
+      setLoadFailed(true);
+      toast.error(cause instanceof Error ? cause.message : "Subcontractors could not be loaded.");
     }
   }, [organizationId, status]);
 
@@ -61,12 +64,14 @@ export function SubcontractorsPage({ organizationId, basePath }: Props) {
       .then((result) => {
         if (active) {
           setRecords(result.subcontractors);
-          setError("");
+          setLoadFailed(false);
         }
       })
       .catch((cause: unknown) => {
-        if (active)
-          setError(cause instanceof Error ? cause.message : "Subcontractors could not be loaded.");
+        if (active) {
+          setLoadFailed(true);
+          toast.error(cause instanceof Error ? cause.message : "Subcontractors could not be loaded.");
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -77,7 +82,7 @@ export function SubcontractorsPage({ organizationId, basePath }: Props) {
   }, [organizationId, status]);
 
   const visibleRecords = records.filter((record) =>
-    `${record.name} ${record.trade} ${record.contact} ${record.email}`
+    `${record.name} ${record.industry} ${record.contact} ${record.email}`
       .toLowerCase()
       .includes(query.toLowerCase()),
   );
@@ -88,7 +93,7 @@ export function SubcontractorsPage({ organizationId, basePath }: Props) {
       record
         ? {
             name: record.name,
-            trade: record.trade,
+            industry: record.industry,
             contact: record.contact,
             email: record.email,
             phone: record.phone,
@@ -97,7 +102,6 @@ export function SubcontractorsPage({ organizationId, basePath }: Props) {
           }
         : emptyForm,
     );
-    setError("");
     setDialogOpen(true);
   }
 
@@ -107,9 +111,10 @@ export function SubcontractorsPage({ organizationId, basePath }: Props) {
     try {
       await saveSubcontractor(organizationId, form, editing?.id);
       setDialogOpen(false);
+      toast.success(editing ? "Subcontractor updated." : "Subcontractor added.");
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Subcontractor could not be saved.");
+      toast.error(cause instanceof Error ? cause.message : "Subcontractor could not be saved.");
     } finally {
       setSaving(false);
     }
@@ -118,9 +123,10 @@ export function SubcontractorsPage({ organizationId, basePath }: Props) {
   async function archive(record: SubcontractorRecord) {
     try {
       await archiveSubcontractor(organizationId, record.id);
+      toast.success("Subcontractor archived.");
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Subcontractor could not be archived.");
+      toast.error(cause instanceof Error ? cause.message : "Subcontractor could not be archived.");
     }
   }
 
@@ -160,11 +166,6 @@ export function SubcontractorsPage({ organizationId, basePath }: Props) {
           ))}
         </div>
       </div>
-      {error && (
-        <p role="alert" className="text-body-small mt-3 text-red-400">
-          {error}
-        </p>
-      )}
       <div className="mt-4 overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
         <table className="w-full min-w-[680px] text-left">
           <thead>
@@ -190,7 +191,7 @@ export function SubcontractorsPage({ organizationId, basePath }: Props) {
                     {record.name}
                   </Link>
                   <small className="text-metadata mt-1 block text-[var(--muted)]">
-                    {record.trade}
+                    {industryOptions.find((item) => item.value === record.industry)?.label}
                   </small>
                 </td>
                 <td className="text-metadata px-4 text-[var(--muted)]">
@@ -225,7 +226,13 @@ export function SubcontractorsPage({ organizationId, basePath }: Props) {
         </table>
         {!loading && visibleRecords.length === 0 && (
           <EmptyState
-            title={query ? "No matching subcontractors" : "No subcontractors yet"}
+            title={
+              loadFailed
+                ? "No records to show"
+                : query
+                  ? "No matching subcontractors"
+                  : "No subcontractors yet"
+            }
             className="m-4"
           />
         )}
@@ -240,7 +247,7 @@ export function SubcontractorsPage({ organizationId, basePath }: Props) {
             Company details are stored in this organization’s workspace.
           </DialogDescription>
           <form onSubmit={submit} className="grid gap-3">
-            {(["name", "trade", "contact", "email", "phone", "address"] as const).map((field) => (
+            {(["name", "contact", "email", "phone", "address"] as const).map((field) => (
               <label key={field} className="text-body-small grid gap-1 capitalize">
                 {field}
                 <Input
@@ -252,6 +259,12 @@ export function SubcontractorsPage({ organizationId, basePath }: Props) {
               </label>
             ))}
             <label className="text-body-small grid gap-1">
+              Industry
+              <select value={form.industry} onChange={(event) => setForm({ ...form, industry: event.target.value as Industry })} className="h-10 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3">
+                {industryOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+              </select>
+            </label>
+            <label className="text-body-small grid gap-1">
               Notes
               <textarea
                 value={form.notes}
@@ -259,11 +272,6 @@ export function SubcontractorsPage({ organizationId, basePath }: Props) {
                 className="min-h-20 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3"
               />
             </label>
-            {error && (
-              <p role="alert" className="text-body-small text-red-400">
-                {error}
-              </p>
-            )}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" onClick={() => setDialogOpen(false)}>
                 Cancel

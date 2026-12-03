@@ -7,7 +7,7 @@ const subcontractorSchema = new Schema(
     organizationId: { type: Schema.Types.ObjectId, ref: "Organization", required: true },
     name: { type: String, required: true, trim: true, maxlength: 160 },
     normalizedName: { type: String, required: true, trim: true },
-    trade: { type: String, required: true, trim: true, maxlength: 80 },
+    industry: { type: String, required: true, maxlength: 100 },
     contact: { type: String, required: true, trim: true, maxlength: 120 },
     email: { type: String, required: true, trim: true, lowercase: true, maxlength: 254 },
     phone: { type: String, trim: true, maxlength: 40, default: "" },

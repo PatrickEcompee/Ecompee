@@ -215,7 +215,6 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
   });
   const [codeDigits, setCodeDigits] = useState<string[]>(() => Array(6).fill(""));
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendWaitUntil, setResendWaitUntil] = useState(0);
@@ -249,11 +248,9 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
   const update = (key: keyof typeof values, value: string) =>
     setValues((current) => ({ ...current, [key]: value }));
   function showError(message: string) {
-    setNotice(message);
     toast.error(message);
   }
   async function resendCode() {
-    setNotice("");
     setResending(true);
     try {
       const {
@@ -286,7 +283,6 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice("");
     const nextErrors: Record<string, string> = {};
     if (
       ["login", "signup", "forgot"].includes(screen) &&
@@ -368,7 +364,6 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
           return;
         }
         const message = data?.data?.message ?? "Your request was completed.";
-        setNotice(message);
         toast.success(message);
         if (screen === "reset") window.history.replaceState(null, "", "/reset-password");
       } catch {
@@ -553,11 +548,6 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
                     </small>
                   )}
                 </div>
-              )}
-              {notice && (
-                <p role="status" className="text-body-small leading-5 text-[var(--muted)]">
-                  {notice}
-                </p>
               )}
               <button
                 type="submit"

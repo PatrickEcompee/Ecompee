@@ -8,7 +8,7 @@ const workerSchema = new Schema(
     subcontractorId: { type: Schema.Types.ObjectId, ref: "Subcontractor", required: true },
     name: { type: String, required: true, trim: true, maxlength: 120 },
     normalizedName: { type: String, required: true, trim: true },
-    trade: { type: String, required: true, trim: true, maxlength: 80 },
+    industry: { type: String, required: true, maxlength: 100 },
     role: { type: String, required: true, trim: true, maxlength: 80 },
     status: { type: String, enum: ["active", "archived"], default: "active", required: true },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },

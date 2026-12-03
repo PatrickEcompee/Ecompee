@@ -1,10 +1,11 @@
 import { apiRequest, jsonBody } from "@/frontend/lib/api-client";
 import { apiRoutes } from "@/shared/routes/api";
+import type { Industry } from "@/shared/validations/industry";
 
 export type SubcontractorRecord = {
   id: string;
   name: string;
-  trade: string;
+  industry: Industry;
   contact: string;
   email: string;
   phone: string;

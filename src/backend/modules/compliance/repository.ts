@@ -3,35 +3,42 @@ import "server-only";
 import { Types } from "mongoose";
 import { Subcontractor } from "@/backend/modules/subcontractors/model";
 import { RequirementTemplate } from "./model";
-export const ensureStarterTemplate = (
+export const ensureIndustryTemplate = (
   organizationId: Types.ObjectId,
-  trade: string,
-  normalizedTrade: string,
-  requirements: unknown,
+  industry: string,
   actorId: string,
 ) =>
   RequirementTemplate.updateOne(
-    { organizationId, normalizedTrade },
+    { organizationId, industry },
     {
       $setOnInsert: {
         organizationId,
-        trade,
-        normalizedTrade,
-        requirements,
-        isStarter: true,
+        industry,
+        requirements: [],
+        isStarter: false,
         updatedBy: actorId,
       },
     },
     { upsert: true },
   ).exec();
 
-export const findRequirementTemplates = (organizationId: string) =>
-  RequirementTemplate.find({ organizationId }).sort({ trade: 1 }).lean().exec();
+export const clearUneditedStarterRequirements = (
+  organizationId: Types.ObjectId,
+  industries: string[],
+  actorId: string,
+) =>
+  RequirementTemplate.updateMany(
+    { organizationId, industry: { $in: industries }, isStarter: true },
+    { $set: { requirements: [], isStarter: false, updatedBy: actorId } },
+  ).exec();
 
-export const countActiveSubcontractorsByTrade = (organizationId: Types.ObjectId) =>
+export const findRequirementTemplates = (organizationId: string) =>
+  RequirementTemplate.find({ organizationId }).sort({ industry: 1 }).lean().exec();
+
+export const countActiveSubcontractorsByIndustry = (organizationId: Types.ObjectId) =>
   Subcontractor.aggregate([
     { $match: { organizationId, status: "active" } },
-    { $group: { _id: "$trade", count: { $sum: 1 } } },
+    { $group: { _id: "$industry", count: { $sum: 1 } } },
   ]);
 
 export const createRequirementTemplateRecord = (values: Record<string, unknown>) =>
@@ -45,7 +52,7 @@ export const updateRequirementTemplateRecord = (
   RequirementTemplate.findOneAndUpdate(
     { _id: templateId, organizationId },
     { $set: values },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   )
     .lean()
     .exec();

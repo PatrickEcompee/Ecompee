@@ -45,6 +45,9 @@ export async function TenantDashboard({
   if (access.role === "contractor_reviewer" && companyAdminSections.includes(path[0] ?? "")) {
     notFound();
   }
+  if (path[0] === "team" && !access.isOwner) notFound();
+  if (["billing", "settings"].includes(path[0] ?? "") && !access.isOwner) notFound();
+  if (path[0] === "profile" && access.role === "contractor_admin" && !access.isOwner) notFound();
 
   const organization = await Organization.findOne({
     _id: access.organizationId,

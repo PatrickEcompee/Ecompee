@@ -102,8 +102,9 @@ async function parseXlsx(buffer: ExcelBuffer, type: ImportType): Promise<string[
   const matching: string[][][] = [];
   for (const sheet of workbook.worksheets) {
     const matrix: string[][] = [];
+    let exceedsRowLimit = false;
+    let dataRowCount = 0;
     sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-      if (rowNumber > maxImportRows + 1) return;
       const values: string[] = [];
       row.eachCell({ includeEmpty: true }, (cell, columnNumber) => {
         const value = cell.value;
@@ -120,11 +121,23 @@ async function parseXlsx(buffer: ExcelBuffer, type: ImportType): Promise<string[
         } else
           values[columnNumber - 1] = value === null || value === undefined ? "" : String(value);
       });
-      matrix[rowNumber - 1] = values.map((value) => value ?? "");
+      const normalizedValues = values.map((value) => value ?? "");
+      if (rowNumber > 1 && normalizedValues.some((value) => value.trim())) {
+        dataRowCount += 1;
+        if (dataRowCount > maxImportRows) {
+          exceedsRowLimit = true;
+          return;
+        }
+      }
+      matrix[rowNumber - 1] = normalizedValues;
     });
     const rows = matrix.filter((row) => row !== undefined);
     const headers = (rows[0] ?? []).map(normalizeHeader);
-    if (expected.every((column) => headers.includes(column))) matching.push(rows);
+    if (expected.every((column) => headers.includes(column))) {
+      if (exceedsRowLimit)
+        throw new ImportFileError("A file can contain at most 5,000 data rows.");
+      matching.push(rows);
+    }
   }
   if (matching.length !== 1)
     throw new ImportFileError(

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
 import { Download, Upload } from "lucide-react";
 import { Button } from "@/frontend/components/ui/button";
 import {
@@ -22,6 +23,27 @@ const importLabels: Record<ImportType, string> = {
   staff: "Staff roster",
 };
 
+const importGuidance: Record<ImportType, string[]> = {
+  subcontractors: [
+    "One subcontractor per row. Company name, industry, primary contact, and a valid email are required.",
+    "Duplicate company names are skipped; existing records are never overwritten.",
+  ],
+  workers: [
+    "One worker per row. subcontractor_name must exactly match an active workspace subcontractor.",
+    "Choose an active workspace industry from the downloaded template.",
+    "Worker names must be unique within their subcontractor; duplicate rows are skipped.",
+  ],
+  requirements: [
+    "Assign each document requirement to an active workspace industry from the downloaded template.",
+    "Use evidence_scope: company or worker to keep evidence assigned to the right record.",
+    "Expiry dates and no-expiry status are recorded on each evidence document, not in this template.",
+  ],
+  staff: [
+    "Use contractor_admin or contractor_reviewer for role.",
+    "Valid staff rows are sent through the normal invitation email flow; passwords are not imported.",
+  ],
+};
+
 export function ImportWizard({
   organizationId,
   initialType,
@@ -34,7 +56,6 @@ export function ImportWizard({
   const [type, setType] = useState<ImportType>(initialType);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
-  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [history, setHistory] = useState<ImportHistory[]>([]);
@@ -52,18 +73,17 @@ export function ImportWizard({
   async function prepare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!file) {
-      setNotice("Choose a CSV or XLSX file to continue.");
+      toast.error("Choose a CSV or XLSX file to continue.");
       return;
     }
     setBusy(true);
-    setNotice("");
     setPreview(null);
     setResult(null);
     try {
       const payload = await previewImport(organizationId, type, file);
       setPreview(payload.preview);
     } catch (error) {
-      setNotice(
+      toast.error(
         error instanceof Error ? error.message : "Import preview could not be prepared. Try again.",
       );
     } finally {
@@ -74,12 +94,14 @@ export function ImportWizard({
   async function confirm() {
     if (!preview || preview.status !== "ready") return;
     setBusy(true);
-    setNotice("");
     try {
       const payload = await confirmImport(organizationId, preview.id);
       setResult(payload.result);
+      toast.success(
+        `Import completed: ${payload.result.imported} imported, ${payload.result.skipped} duplicates skipped.`,
+      );
     } catch (error) {
-      setNotice(
+      toast.error(
         error instanceof Error ? error.message : "Import could not be confirmed. Try again.",
       );
     } finally {
@@ -88,7 +110,6 @@ export function ImportWizard({
   }
 
   async function download(format: "csv" | "xlsx") {
-    setNotice("");
     try {
       const url = URL.createObjectURL(await downloadImportTemplate(organizationId, type, format));
       const anchor = document.createElement("a");
@@ -97,7 +118,7 @@ export function ImportWizard({
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (error) {
-      setNotice(
+      toast.error(
         error instanceof Error ? error.message : "Template could not be downloaded. Try again.",
       );
     }
@@ -105,11 +126,11 @@ export function ImportWizard({
 
   const previewLabel = (row: Record<string, unknown>) => {
     if (type === "subcontractors")
-      return `${row.company_name ?? row.name ?? "Company"} · ${row.trade ?? ""}`;
+      return `${row.company_name ?? row.name ?? "Company"} · ${row.industry ?? ""}`;
     if (type === "workers")
       return `${row.worker_name ?? row.name ?? "Worker"} · ${row.subcontractor_name ?? ""}`;
     if (type === "requirements")
-      return `${row.trade ?? ""} · ${row.document_name ?? row.name ?? "Requirement"}`;
+      return `${row.industry ?? ""} · ${row.document_name ?? row.name ?? "Requirement"}`;
     return `${row.full_name ?? row.name ?? "Staff member"} · ${row.email ?? ""}`;
   };
 
@@ -169,6 +190,11 @@ export function ImportWizard({
               <Download size={14} /> Download CSV template
             </Button>
           </div>
+          <ul className="text-metadata list-disc space-y-1 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-5 py-3 text-[var(--muted)]">
+            {importGuidance[type].map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
           <form onSubmit={prepare} className="space-y-4">
             {field(
               "Completed template file",
@@ -298,11 +324,6 @@ export function ImportWizard({
             ))}
           </div>
         </section>
-      )}
-      {notice && (
-        <p role="alert" className="text-body-small text-amber-400">
-          {notice}
-        </p>
       )}
     </div>
   );

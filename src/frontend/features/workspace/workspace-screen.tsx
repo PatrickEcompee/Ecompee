@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  CheckCircle2,
   CircleAlert,
   ClipboardList,
   FileClock,
@@ -40,6 +40,8 @@ import { WorkerDetail } from "@/frontend/features/workspace/worker-detail";
 import { WorkspaceProfile } from "@/frontend/features/workspace/workspace-profile";
 import { ImportWizard } from "./import-wizard";
 import { WorkspaceUnavailable } from "@/frontend/features/workspace/unavailable";
+import { industryOptions as starterIndustryOptions, type IndustryOption } from "@/shared/validations/industry";
+import { listIndustries } from "@/frontend/services/industries";
 import {
   archiveSubcontractor,
   listSubcontractors,
@@ -63,14 +65,6 @@ type Props = {
   workspaceName?: string;
 };
 
-const tradeOptions = [
-  "Electrical",
-  "Roofing",
-  "Maintenance",
-  "Scaffolding",
-  "Groundworks",
-  "Demolition",
-];
 const workerRoles = ["Operative", "Supervisor", "Technician"];
 
 function PageHeading({
@@ -142,10 +136,10 @@ export function WorkspaceScreen({
   const { state, dispatch } = useWorkspaceState();
   const [dialog, setDialog] = useState("");
   const [selected, setSelected] = useState("");
-  const [notice, setNotice] = useState("");
   const [recordsStatus, setRecordsStatus] = useState<"loading" | "ready" | "unavailable">(
     "loading",
   );
+  const [industries, setIndustries] = useState<IndustryOption[]>([...starterIndustryOptions]);
   const [importType, setImportType] = useState<"subcontractors" | "workers" | "requirements">(
     "subcontractors",
   );
@@ -168,12 +162,16 @@ export function WorkspaceScreen({
           archivedSubcontractorPayload,
           activeWorkerPayload,
           archivedWorkerPayload,
+          industryPayload,
         ] = await Promise.all([
           listSubcontractors(organizationId),
           listSubcontractors(organizationId, "archived"),
           listWorkers(organizationId),
           listWorkers(organizationId, "archived"),
+          listIndustries(organizationId),
         ]);
+        setIndustries(industryPayload.industries);
+        dispatch({ type: "load-industries", records: industryPayload.industries });
         const mapSubcontractor = (
           item: Omit<WorkspaceSubcontractor, "status"> & { status: "active" | "archived" },
         ) =>
@@ -193,7 +191,7 @@ export function WorkspaceScreen({
         setRecordsStatus("ready");
       } catch (error) {
         setRecordsStatus("unavailable");
-        setNotice(
+        toast.error(
           error instanceof Error
             ? error.message
             : "Workspace records could not be loaded. Try refreshing the page.",
@@ -210,7 +208,7 @@ export function WorkspaceScreen({
     if (dialog === "subcontractor" || dialog === "edit-subcontractor") {
       const record = {
         name,
-        trade: String(data.get("trade")),
+        industry: String(data.get("industry")),
         contact: String(data.get("contact") ?? "").trim(),
         email: String(data.get("email") ?? "").trim(),
         phone: String(data.get("phone") ?? "").trim(),
@@ -226,14 +224,16 @@ export function WorkspaceScreen({
         );
         if (editing) {
           dispatch({ type: "update-subcontractor", id: selectedSubcontractor.id, record });
+          toast.success("Subcontractor updated.");
         } else {
           dispatch({
             type: "add-subcontractor",
             record: { ...payload.record, status: "Active" },
           });
+          toast.success("Subcontractor added.");
         }
       } catch (error) {
-        setNotice(
+        toast.error(
           error instanceof Error ? error.message : "Subcontractor could not be saved. Try again.",
         );
         return;
@@ -245,7 +245,7 @@ export function WorkspaceScreen({
       if (!company) return;
       const workerInput = {
         name,
-        trade: String(data.get("trade")),
+        industry: String(data.get("industry")),
         role: String(data.get("role")),
         subcontractorId: company.id,
       };
@@ -254,12 +254,14 @@ export function WorkspaceScreen({
           if (!selectedWorker) return;
           const payload = await updateWorker(organizationId, selectedWorker.id, workerInput);
           dispatch({ type: "update-worker", id: selectedWorker.id, record: payload.record });
+          toast.success("Worker updated.");
         } else {
           const payload = await createWorker(organizationId, workerInput);
           dispatch({ type: "add-worker", record: payload.record });
+          toast.success("Worker added.");
         }
       } catch (error) {
-        setNotice(error instanceof Error ? error.message : "Worker could not be saved. Try again.");
+        toast.error(error instanceof Error ? error.message : "Worker could not be saved. Try again.");
         return;
       }
     }
@@ -275,7 +277,6 @@ export function WorkspaceScreen({
         userName={userName}
         recordsStatus={recordsStatus}
         onAdd={() => {
-          setNotice("");
           setDialog("subcontractor");
         }}
       />
@@ -323,9 +324,9 @@ export function WorkspaceScreen({
     content = (
       <SubcontractorsOverview
         basePath={rolePath}
+        editable={role !== "reviewer"}
         recordsStatus={recordsStatus}
         onAdd={() => {
-          setNotice("");
           setDialog("subcontractor");
         }}
         onImport={
@@ -373,7 +374,6 @@ export function WorkspaceScreen({
         canAdd={role !== "reviewer"}
         recordsStatus={recordsStatus}
         onAdd={() => {
-          setNotice("");
           setSelected("");
           setDialog("worker");
         }}
@@ -438,6 +438,21 @@ export function WorkspaceScreen({
       <ChecklistOverview
         editable={role !== "reviewer"}
         organizationId={organizationId}
+        onIndustryCreated={(industry) => {
+          setIndustries((current) =>
+            current.some((item) => item.value === industry.value) ? current : [...current, industry],
+          );
+          dispatch({
+            type: "load-industries",
+            records: state.industries.some((item) => item.value === industry.value)
+              ? state.industries
+              : [...state.industries, industry],
+          });
+        }}
+        onIndustryUpdated={(industry) => {
+          setIndustries((current) => current.map((item) => item.id === industry.id ? industry : item));
+          dispatch({ type: "upsert-industry", record: industry });
+        }}
         onImport={
           organizationId
             ? () => {
@@ -484,15 +499,6 @@ export function WorkspaceScreen({
   return (
     <>
       {content}
-      {notice && (
-        <div className="inline-notice" role="status">
-          <CheckCircle2 size={16} />
-          <p>{notice}</p>
-          <button aria-label="Dismiss notice" onClick={() => setNotice("")}>
-            ×
-          </button>
-        </div>
-      )}
       <Dialog open={Boolean(dialog)} onOpenChange={(open) => !open && setDialog("")}>
         <DialogContent
           className={
@@ -561,22 +567,18 @@ export function WorkspaceScreen({
                     />
                   </Field>
                   <div className="form-grid">
-                    <Field label="Trade / activity">
+                    <Field label="Industry">
                       <select
                         required
-                        name="trade"
+                        name="industry"
                         defaultValue={
                           dialog === "edit-subcontractor"
-                            ? selectedSubcontractor?.trade
-                            : "Electrical"
+                            ? selectedSubcontractor?.industry
+                            : "construction"
                         }
                       >
-                        {selectedSubcontractor &&
-                          !tradeOptions.includes(selectedSubcontractor.trade) && (
-                            <option>{selectedSubcontractor.trade}</option>
-                          )}
-                        {tradeOptions.map((trade) => (
-                          <option key={trade}>{trade}</option>
+                        {industries.filter((option) => option.status !== "archived" || option.value === selectedSubcontractor?.industry).map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
                         ))}
                       </select>
                     </Field>
@@ -650,21 +652,19 @@ export function WorkspaceScreen({
               {(dialog === "worker" || dialog === "edit-worker") && (
                 <>
                   <div className="form-grid">
-                    <Field label="Trade">
+                    <Field label="Industry">
                       <select
                         required
-                        name="trade"
-                        defaultValue={selectedWorker?.trade ?? "Electrical"}
+                        name="industry"
+                        defaultValue={
+                          selectedWorker?.industry ??
+                          (industries.some((option) => option.value === selectedSubcontractor?.industry && option.status !== "archived")
+                            ? selectedSubcontractor?.industry
+                            : industries.find((option) => option.status !== "archived")?.value ?? "construction")
+                        }
                       >
-                        {[
-                          "Electrical",
-                          "Roofing",
-                          "Maintenance",
-                          "Scaffolding",
-                          "Groundworks",
-                          "Demolition",
-                        ].map((trade) => (
-                          <option key={trade}>{trade}</option>
+                        {industries.filter((option) => option.status !== "archived" || option.value === selectedWorker?.industry).map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
                         ))}
                       </select>
                     </Field>
@@ -732,8 +732,9 @@ export function WorkspaceScreen({
                         } else {
                           await archiveWorker(organizationId, selected);
                         }
+                        toast.success("Record archived.");
                       } catch (error) {
-                        setNotice(
+                        toast.error(
                           error instanceof Error
                             ? error.message
                             : "Record could not be archived. Try again.",

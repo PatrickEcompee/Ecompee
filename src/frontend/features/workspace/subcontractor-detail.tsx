@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import { Archive, GraduationCap, Pencil, Plus, Send } from "lucide-react";
 import { useWorkspaceState } from "@/frontend/features/workspace/workspace-state-provider";
 import { StatusBadge } from "@/frontend/features/workspace/data-grid";
 import { EmptyState } from "@/frontend/components/shared/empty-state";
 import type { WorkspaceSubcontractor } from "@/frontend/features/workspace/workspace-state";
-import { EvidenceMetadataPanel } from "@/frontend/features/workspace/evidence-metadata";
+import { RequestDocumentsDialog } from "@/frontend/features/workspace/request-documents-dialog";
 const panel = "rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5";
 export function SubcontractorDetail({
   sub,
@@ -26,6 +27,8 @@ export function SubcontractorDetail({
 }) {
   const { state } = useWorkspaceState();
   const workers = state.workers.filter((w) => w.companyId === sub.id && w.status === "Active");
+  const canManage = editable && sub.status === "Active";
+  const [requestOpen, setRequestOpen] = useState(false);
   const unavailable = "—";
   return (
     <>
@@ -38,37 +41,42 @@ export function SubcontractorDetail({
       <div className="workspace-page-heading">
         <div>
           <p className="eyebrow">
-            {sub.trade.toUpperCase()} · {workers.length} LINKED WORKERS
+            {(state.industries.find((item) => item.value === sub.industry)?.label ?? sub.industry).toUpperCase()} · {workers.length} LINKED WORKERS
           </p>
           <h1>{sub.name}</h1>
           <p>{sub.address || `${sub.contact} · ${sub.email}`}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled
-            title="Document request workflow is unavailable"
-            className="text-body-small rounded-xl bg-[var(--accent)] px-4 py-3 font-semibold text-[#061626] opacity-50"
-          >
-            <Send size={14} className="mr-2 inline" />
-            Request documents
-          </button>
-          <button
-            type="button"
-            onClick={onEdit}
-            className="text-body-small rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3"
-          >
-            <Pencil size={14} className="mr-2 inline" />
-            Edit
-          </button>
-          <button
-            type="button"
-            onClick={onArchive}
-            className="text-body-small rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3"
-          >
-            <Archive size={14} className="mr-2 inline" />
-            Archive
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => setRequestOpen(true)}
+              className="text-body-small rounded-xl bg-[var(--accent)] px-4 py-3 font-semibold text-[#061626]"
+            >
+              <Send size={14} className="mr-2 inline" />
+              Request documents
+            </button>
+          )}
+          {canManage && (
+            <>
+              <button
+                type="button"
+                onClick={onEdit}
+                className="text-body-small rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3"
+              >
+                <Pencil size={14} className="mr-2 inline" />
+                Edit
+              </button>
+              <button
+                type="button"
+                onClick={onArchive}
+                className="text-body-small rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3"
+              >
+                <Archive size={14} className="mr-2 inline" />
+                Archive
+              </button>
+            </>
+          )}
           <button
             type="button"
             disabled
@@ -103,14 +111,16 @@ export function SubcontractorDetail({
                   Worker training and competency evidence stays separate from company insurance.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={onWorker}
-                className="text-body-small shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2"
-              >
-                <Plus size={14} className="mr-1 inline" />
-                Add worker
-              </button>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={onWorker}
+                  className="text-body-small shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2"
+                >
+                  <Plus size={14} className="mr-1 inline" />
+                  Add worker
+                </button>
+              )}
             </div>
             <div className="mt-4 space-y-2">
               {workers.map((w) => (
@@ -121,21 +131,24 @@ export function SubcontractorDetail({
                 >
                   {w.name}
                   <small className="text-metadata mt-1 block text-[var(--muted)]">
-                    {w.trade} · {w.role}
+                    {state.industries.find((item) => item.value === w.industry)?.label ?? w.industry} · {w.role}
                   </small>
                 </Link>
               ))}
               {workers.length === 0 && <EmptyState title="No workers linked" />}
             </div>
           </section>
-          <EvidenceMetadataPanel
-            organizationId={organizationId}
-            ownerType="company"
-            ownerId={sub.id}
-            subcontractorId={sub.id}
-            trade={sub.trade}
-            editable={editable && sub.status === "Active"}
-          />
+          <section className={panel}>
+            <h2 className="text-card-title font-semibold">Company evidence</h2>
+            <p className="text-body-small mt-2 text-[var(--muted)]">
+              Documents submitted through a company request will appear here for review.
+            </p>
+            <EmptyState
+              className="mt-4"
+              title="No company documents received"
+              description="Request documents from the subcontractor to collect company evidence."
+            />
+          </section>
         </div>
         <div className="space-y-3">
           <section className={panel}>
@@ -168,6 +181,14 @@ export function SubcontractorDetail({
           </section>
         </div>
       </div>
+      {requestOpen && (
+        <RequestDocumentsDialog
+          open
+          onOpenChange={setRequestOpen}
+          organizationId={organizationId}
+          target={{ ownerType: "company", company: sub }}
+        />
+      )}
     </>
   );
 }

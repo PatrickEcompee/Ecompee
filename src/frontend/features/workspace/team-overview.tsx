@@ -149,35 +149,42 @@ export function TeamOverview({ organizationId }: { organizationId: string }) {
                     <strong className="text-body-small block">{member.name}</strong>
                     <span className="text-metadata text-[var(--muted)]">{member.email}</span>
                   </div>
-                  <select
-                    aria-label={`Role for ${member.name}`}
-                    value={member.role}
-                    disabled={busy === member.id}
-                    onChange={(event) =>
-                      void updateMember(member.id, { role: event.target.value as Member["role"] })
-                    }
-                    className={control}
-                  >
-                    <option value="contractor_admin">Company Admin</option>
-                    <option value="contractor_reviewer">Staff / Reviewer</option>
-                  </select>
-                  <select
-                    aria-label={`Status for ${member.name}`}
-                    value={member.status}
-                    disabled={busy === member.id}
-                    onChange={(event) =>
-                      void updateMember(member.id, {
-                        status: event.target.value as "active" | "suspended",
-                      })
-                    }
-                    className={control}
-                  >
-                    <option value="active">Active</option>
-                    <option value="invited" disabled>
-                      Invited
-                    </option>
-                    <option value="suspended">Suspended</option>
-                  </select>
+                  {member.isOwner ? (
+                    <span className="text-metadata rounded-full border border-[var(--accent)]/40 bg-green-950/50 px-3 py-2 font-semibold text-[var(--accent)]">
+                      Owner
+                    </span>
+                  ) : (
+                    <>
+                      <select
+                        aria-label={`Role for ${member.name}`}
+                        value={member.role}
+                        onChange={(event) =>
+                          void updateMember(member.id, {
+                            role: event.target.value as Member["role"],
+                          })
+                        }
+                        disabled={busy === member.id}
+                        className={control}
+                      >
+                        <option value="contractor_admin">Company Admin</option>
+                        <option value="contractor_reviewer">Staff / Reviewer</option>
+                      </select>
+                      <select
+                        aria-label={`Status for ${member.name}`}
+                        value={member.status}
+                        onChange={(event) =>
+                          void updateMember(member.id, {
+                            status: event.target.value as Member["status"],
+                          })
+                        }
+                        disabled={busy === member.id}
+                        className={control}
+                      >
+                        <option value="active">Active</option>
+                        <option value="suspended">Suspended</option>
+                      </select>
+                    </>
+                  )}
                 </div>
               ))}
             </div>

@@ -71,6 +71,7 @@ export function WorkspaceShell({
   basePath,
   workspaceName,
   userName,
+  isWorkspaceOwner = false,
 }: {
   role: Role;
   path?: string[];
@@ -78,6 +79,7 @@ export function WorkspaceShell({
   basePath: string;
   workspaceName?: string;
   userName?: string | null;
+  isWorkspaceOwner?: boolean;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
@@ -86,16 +88,18 @@ export function WorkspaceShell({
   const current = path?.join("/") ?? pathname.slice(rolePath.length).replace(/^\//, "");
   const name = userName || "Signed-in user";
   const tenant = workspaceName || "-";
-  const groups = role === "reviewer"
-    ? [
-        { title: "WORKSPACE", items: reviewerNav },
-        { title: "ACCOUNT", items: profileNav },
-      ]
-    : [
-        { title: "WORKSPACE", items: contractorNav },
-        { title: "ORGANISATION", items: organizationNav },
-        { title: "ACCOUNT", items: profileNav },
-      ];
+  const showProfile = role === "reviewer" || isWorkspaceOwner;
+  const groups =
+    role === "reviewer"
+      ? [
+          { title: "WORKSPACE", items: reviewerNav },
+          { title: "ACCOUNT", items: profileNav },
+        ]
+      : [
+          { title: "WORKSPACE", items: contractorNav },
+          ...(isWorkspaceOwner ? [{ title: "ORGANISATION", items: organizationNav }] : []),
+          ...(showProfile ? [{ title: "ACCOUNT", items: profileNav }] : []),
+        ];
   const activeHref = getActiveWorkspaceNavHref(
     current,
     groups.flatMap((group) => group.items.map((item) => item.href)),
@@ -243,12 +247,14 @@ export function WorkspaceShell({
                 <p className="text-metadata mt-1 text-[var(--muted)]">{roleNames[role]}</p>
               </div>
               <div className="my-1 border-t border-[var(--border)]" />
-              <DropdownMenuItem asChild>
-                <Link href={`${rolePath}/profile`} className="flex items-center gap-2">
-                  <UserRound size={15} className="text-[var(--accent)]" />
-                  My profile
-                </Link>
-              </DropdownMenuItem>
+              {showProfile && (
+                <DropdownMenuItem asChild>
+                  <Link href={`${rolePath}/profile`} className="flex items-center gap-2">
+                    <UserRound size={15} className="text-[var(--accent)]" />
+                    My profile
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
                 onSelect={() => setSignOutOpen(true)}
                 className="flex items-center gap-2 text-[var(--danger)] focus:text-[var(--danger)]"
@@ -261,9 +267,7 @@ export function WorkspaceShell({
           <SignOutDialog open={signOutOpen} onOpenChange={setSignOutOpen} trigger={null} />
         </div>
       </header>
-      <main className="workspace-content mx-auto max-w-[1400px]">
-        {children}
-      </main>
+      <main className="workspace-content mx-auto max-w-[1400px]">{children}</main>
     </div>
   );
 }

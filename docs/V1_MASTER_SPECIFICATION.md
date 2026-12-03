@@ -1,7 +1,7 @@
 # ECOMPEE V1 Master Specification
 
 **Status:** Working baseline for product, design, engineering and milestone acceptance  
-**Updated:** 1 December 2026  
+**Updated:** 3 December 2026
 **Authority:** This is the single source of truth for V1 scope. Replace superseded scope notes rather than maintaining competing copies.
 
 ## 1. Purpose and scope rule
@@ -9,6 +9,8 @@
 This document defines what ECOMPEE V1 must deliver, milestone by milestone, and the decisions that must be obtained before the related work begins. It incorporates the Developer Implementation Guide, the pre-development clarification answers, and the latest project-owner direction.
 
 Deliver the agreed V1 product and keep its foundations modular and configurable so later capabilities can be added without rebuilding core records or authorization. A future-ready design does not authorize building a deferred feature early. If the client requests new behavior beyond this baseline, record its scope, cost and schedule impact before implementation.
+
+**Approved scope change, 3 December 2026:** Replace trade/activity classification with industry classification on subcontractor and worker records. Construction, Manufacturing and Healthcare are the shared V1 built-in industries; each Company Admin may add workspace-specific industries. Custom industries, records and checklist templates remain isolated to that workspace. Requirement templates are grouped by industry; each requirement contains its name and evidence owner (company or worker). Remove requirement type codes and per-requirement industry fields. The organization/workspace itself has no industry field. Existing trade-based data migrates to Construction, while existing requirement rows retain one of the supported industry classifications when present. ECOMPEE does not provide starter requirement templates; Company Admins define their own checklist requirements. Schedule/cost impact must be recorded in milestone tracking.
 
 The separate [Post-V1 and Pre-V2 Roadmap](./POST_V1_PRE_V2_ROADMAP.md) contains deferred capabilities. This master specification controls their V1 status.
 
@@ -23,9 +25,9 @@ V1 is a responsive web application. Subcontractors and their workers do not have
 | Topic                 | V1 decision                                                                                                                                                                                                                                                                                               |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Database              | MongoDB with Mongoose is the selected database and persistence layer. Do not use PostgreSQL for V1. Production provider, region, backup plan and costs are decided at the operations gate before production.                                                                                              |
-| Initial market        | Irish construction. Keep industry and jurisdiction attributes extensible; multi-industry template libraries are deferred.                                                                                                                                                                                 |
+| Initial market        | Irish construction, with subcontractor and worker records classified under built-in industries (Construction, Manufacturing, Healthcare) or workspace-specific industries added by Company Admins. Industry is not stored on the organization. ECOMPEE does not provide a starter requirement library. |
 | Company employees     | Contractor/company employees are ECOMPEE workspace staff accounts, invited by a company administrator and assigned a basic V1 role.                                                                                                                                                                       |
-| Subcontractor workers | Workers belong to a subcontractor record. They are not contractor workspace staff, do not receive an ECOMPEE login or workspace role in V1, and may be named as evidence subjects.                                                                                                                        |
+| Subcontractor workers | Workers belong to a subcontractor record and have an industry. They are not contractor workspace staff, do not receive an ECOMPEE login or workspace role in V1, and may be named as evidence subjects.                                                                                     |
 | V1 roles              | ECOMPEE Super Admin, Company Admin and Staff Reviewer. Company Admin manages the tenant; Staff Reviewer has the restricted review permissions approved for V1. Fine-grained five-role RBAC is deferred.                                                                                                   |
 | Plan limits           | Starter: 10 subcontractors, 50 workers and 2 staff accounts. Professional: 50 subcontractors, 250 workers and 10 staff accounts. Enterprise: custom limits.                                                                                                                                               |
 | Plan configuration    | Keep limits, prices, discounts and entitlements centrally configurable on the backend. Do not expose plan-limit editing in the admin UI in V1 or scatter values across UI components. The exact backend update procedure is a Milestone 5 clarification.                                                  |
@@ -33,7 +35,7 @@ V1 is a responsive web application. Subcontractors and their workers do not have
 | Imports               | CSV/Excel import is in V1. It must support agreed, documented import formats. Source-specific competitor migration and file attachments require the import decision gate before Milestone 3.                                                                                                              |
 | Expiry calendar       | A dedicated expiry calendar is in V1, in addition to lists, dashboard summaries and reminders.                                                                                                                                                                                                            |
 | Training enquiry      | V1 provides a consent-based enquiry to All Action Safety for employers/contractors and subcontractors, including a secure-link entry. Include an editable course list with “Other” and prefill from existing expiring-certificate metadata. Keep this separate from training booking/provider management. |
-| Upgrade boundary      | OCR/extraction, multi-industry template libraries and advanced five-role RBAC belong in the separate post-V1 roadmap unless formally moved into V1 through an approved change.                                                                                                                            |
+| Upgrade boundary      | OCR/extraction, curated compliance content and advanced five-role RBAC belong in the separate post-V1 roadmap unless formally moved into V1 through an approved change.                                                                                              |
 | Ownership             | ECOMPEE owns and controls source code, hosting, database and third-party accounts. Do not put live credentials in source or documentation.                                                                                                                                                                |
 
 ## 4. V1 goals and exclusions
@@ -54,7 +56,7 @@ V1 is a responsive web application. Subcontractors and their workers do not have
 ### Out of V1 unless an authorised change is recorded
 
 - Automatic OCR/AI extraction or automated legal/document adequacy decisions.
-- Multi-industry starter-template catalogues beyond the initial Irish construction baseline and customer-editable requirements.
+- ECOMPEE-provided starter requirement templates or curated compliance content. Built-in industries remain available, with blank workspace checklists configured by each Company Admin.
 - Fine-grained Owner, Administrator, Compliance Manager, Standard Staff and Read-Only role set. V1 uses the basic role model above.
 - Separate subcontractor/worker accounts, portals or native mobile applications.
 - Training booking, scheduling, provider assignment, attendance and completion portal.
@@ -161,12 +163,11 @@ Milestone estimates below are inherited from the earlier delivery plan. CSV/Exce
 
 **Deliverables:**
 
-- CRUD/search/archive for subcontractor company/person records and their contacts, trades/activity and notes.
+- CRUD/search/archive for subcontractor company/person records and their contacts, industry and notes.
 - Worker records linked to the correct subcontractor. Contractor employees remain workspace users, separate from subcontractor workers.
-- ECOMPEE-maintained starter requirement library for the initial Irish construction baseline; Company Admin can select and customize assigned requirements for its organization.
-- Platform Super Admin requirement-library administration through `/admin/requirements`.
-- Customer-editable requirements and templates for the initial Irish construction baseline, with company/worker evidence separation and fields for document name/type, issuer, certificate number, issue date and expiry date as applicable.
-- Guided CSV/XLSX import for agreed company staff roster, subcontractors, workers and checklist/template data, including sample templates, mapping/preview, validation, duplicate handling, actionable row errors and explicit confirmation before writes. Imported staff are activated through the normal invitation/verification flow; passwords and active sessions are never migrated.
+- Built-in industries Construction, Manufacturing and Healthcare, with blank checklist templates created per workspace; Company Admin can add workspace-specific industries and configure each industry's requirements. Custom industries and their templates are tenant-scoped. Each requirement contains its name and company/worker evidence owner; industry is inherited from its template.
+- Customer-editable industry templates with company/worker evidence separation and requirement names only. Issuer, certificate number and issue date belong to the evidence record; actual expiry is also evidence-specific and is set during review from the submitted document, or marked no-expiry/lifetime. Templates do not set or calculate a document's expiry or renewal date.
+- Guided CSV/XLSX import for agreed company staff roster, subcontractors, workers and checklist/template data, including sample templates, mapping/preview, validation, duplicate handling, actionable row errors and explicit confirmation before writes. Subcontractor, worker and requirement imports identify a built-in or workspace-specific industry; requirement rows contain a document name and company/worker evidence scope. Imports do not set document expiry. Imported staff are activated through the normal invitation/verification flow; passwords and active sessions are never migrated.
 - Import outcome summary and audit history. Failed validation must not silently create partial or duplicate records.
 
 **Acceptance:** Company Admin creates, edits, searches and archives records; worker/company evidence assignments remain distinct; accepted imports create the expected records; imported staff enter through the normal invitation/verification flow; invalid rows are explained and do not create hidden partial imports; cross-tenant checks pass.
@@ -182,11 +183,12 @@ Milestone estimates below are inherited from the earlier delivery plan. CSV/Exce
 - Scoped, signed upload links with seven-day default validity; resend/renew and revoke controls; secure mobile upload without a subcontractor account.
 - Private storage, type/size validation and server-side request/organization authorization for upload, preview and download.
 - Manual document metadata entry/editing, authorized review queue, accept/reject with reason, replacement flow and immutable decision history.
+- During review/approval, set expiry per submitted evidence from its certificate/document, or explicitly mark it no-expiry/lifetime. Do not derive expiry from a requirement template, renewal-month default or issue date. Expiry calendars and reminders use this evidence-level decision.
 - Expiry lists, dashboard indicators and dedicated expiry calendar for applicable company-level and worker-level evidence.
 - Duplicate-safe reminders at 60, 30 and 15 days before expiry and on expiry, with the agreed recipient groups and customizable settings.
 - Consent-based All Action Safety enquiry available to employer/contractor users in their workspace and to subcontractors through a scoped secure-link entry. Include an editable course list with “Other” and prefill known details from an expiring certificate's stored metadata.
 
-**Acceptance:** A valid scoped link accepts supported mobile files; expired/revoked/altered links cannot expose or upload unrelated data; every new submission awaits human review; replacement and decision history remain traceable; reminder/calendar states match controlled dates; workspace and secure-link users can submit a consented training enquiry, choose a listed course or “Other”, and send the approved fields to All Action Safety.
+**Acceptance:** A valid scoped link accepts supported mobile files; expired/revoked/altered links cannot expose or upload unrelated data; every new submission awaits human review; each approved submission has either its document-specific expiry date or an explicit no-expiry/lifetime decision; replacement and decision history remain traceable; reminder/calendar states use the saved evidence-level expiry; workspace and secure-link users can submit a consented training enquiry, choose a listed course or “Other”, and send the approved fields to All Action Safety.
 
 **Clarification gate before M4 training/reminder implementation:** Confirm that both employers/contractors and employees/subcontractors receive the agreed reminders; map company vs worker evidence to the right available contact and consent; define schedule customization boundaries and email failures; confirm link-renewal behavior and how a training request is bound to a secure-link context; decide which authorized role edits the course list and whether edits are global or organization-specific; confirm the exact “Other” free-text field and which stored certificate fields prefill. OCR remains deferred; prefilling uses existing confirmed metadata only.
 
@@ -229,7 +231,7 @@ At minimum, the V1 import design must support agreed CSV/XLSX templates for subc
 - Use MongoDB/Mongoose consistently. Every tenant-owned record includes `organizationId`; indexes and schema evolution follow a documented production upgrade process.
 - Persist plan values centrally and resolve entitlements through a shared backend service.
 - Keep roles mapped to permissions so later advanced roles can be introduced without scattering role-name checks throughout routes and UI.
-- Keep industry/jurisdiction and requirement templates configurable, while only shipping approved V1 content.
+- Keep the supported industry catalogue and requirement templates configurable, while only shipping approved V1 content.
 - Store requirement definitions separately from assigned tenant requirements and preserve historical submissions/reviews when templates change.
 - Keep file objects private and use request-scoped token permissions; never treat possession of an organization ID as authorization.
 - Use durable/idempotent job records for email/reminder processing, with retries and observable failures; do not depend on a single in-memory cron callback.

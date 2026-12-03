@@ -4,6 +4,7 @@ import {
   tenantAccessErrorResponse,
 } from "@/backend/security/tenant-access";
 import { apiError } from "@/backend/utils/api-response";
+import { listIndustries } from "@/backend/modules/compliance/service";
 import {
   importTemplateColumns,
   importTypes,
@@ -34,25 +35,35 @@ export async function GET(
     });
   }
   try {
+    const industryResult = await listIndustries(organizationId);
+    if (!industryResult.allowed) return tenantAccessErrorResponse(industryResult)!;
+    const industryNames = industryResult.industries
+      .filter((item) => item.status !== "archived")
+      .map((item) => item.label);
     const workbook = new ExcelJS.Workbook();
+    const industrySheet = workbook.addWorksheet("IndustryOptions");
+    industryNames.forEach((name, index) => industrySheet.getCell(index + 1, 1).value = name);
+    industrySheet.state = "hidden";
+    workbook.definedNames.add(`IndustryOptions!$A$1:$A$${industryNames.length}`, "IndustryOptions");
     const instructions = workbook.addWorksheet("Instructions");
     const directions: Record<ImportType, string[]> = {
       subcontractors: [
         "One subcontractor per row.",
         "Company names are used to detect duplicates; duplicate rows are skipped and existing records are never overwritten.",
-        "Trade/activity and primary contact are required. Use a valid email address.",
+        `Choose one of the configured industries: ${industryNames.join(", ")}. Add a primary contact and valid email address.`,
       ],
       workers: [
         "One worker per row.",
         "The subcontractor_name must exactly match an active subcontractor in this workspace.",
+        `Choose one of the configured industries for the worker: ${industryNames.join(", ")}.`,
         "Workers are duplicates by worker name within the linked subcontractor; duplicate rows are skipped.",
       ],
       requirements: [
         "One requirement per row.",
-        "Use document_type: Insurance, Training, Qualification, or Other record.",
         "Use evidence_scope: company or worker so company records and worker evidence stay separate.",
-        "Set no_expiry to yes or no. If no, renewal_months must be between 1 and 120.",
-        "Requirement names already in a trade checklist are skipped; existing requirements are never overwritten.",
+        `Choose one of the configured industries to link the requirement to its checklist: ${industryNames.join(", ")}.`,
+        "Expiry dates and no-expiry status are recorded on each evidence document, not in this template.",
+        "Requirement names already in an industry checklist are skipped; existing requirements are never overwritten.",
       ],
       staff: [
         "One staff member per row.",
@@ -89,22 +100,26 @@ export async function GET(
     }));
     if (type === "requirements") {
       for (let row = 2; row <= 5001; row += 1) {
-        worksheet.getCell(row, 3).dataValidation = {
+        worksheet.getCell(row, 1).dataValidation = {
           type: "list",
           allowBlank: false,
-          formulae: ['"Insurance,Training,Qualification,Other record"'],
+          formulae: ["IndustryOptions"],
         };
-        worksheet.getCell(row, 4).dataValidation = {
+        worksheet.getCell(row, 3).dataValidation = {
           type: "list",
           allowBlank: false,
           formulae: ['"company,worker"'],
         };
-        worksheet.getCell(row, 5).dataValidation = {
+      }
+    }
+    if (type === "subcontractors" || type === "workers") {
+      const industryColumn = type === "subcontractors" ? 2 : 3;
+      for (let row = 2; row <= 5001; row += 1)
+        worksheet.getCell(row, industryColumn).dataValidation = {
           type: "list",
           allowBlank: false,
-          formulae: ['"yes,no"'],
+          formulae: ["IndustryOptions"],
         };
-      }
     }
     if (type === "staff")
       for (let row = 2; row <= 5001; row += 1)

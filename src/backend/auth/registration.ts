@@ -318,7 +318,7 @@ export async function verifyRegistration(
     throw new RegistrationProvisioningError("user_write", { cause });
   }
   try {
-    await upsertRegistrationOrganization(pending, organizationId);
+    await upsertRegistrationOrganization(pending, organizationId, userId);
   } catch (cause) {
     throw new RegistrationProvisioningError("organization_write", { cause });
   }
@@ -419,12 +419,20 @@ async function upsertRegistrationUser(
 async function upsertRegistrationOrganization(
   pending: { company: string },
   organizationId: Types.ObjectId,
+  ownerUserId: Types.ObjectId,
 ): Promise<void> {
   await upsertOrConfirm(
     () =>
       Organization.updateOne(
         { _id: organizationId },
-        { $setOnInsert: { _id: organizationId, name: pending.company, status: "active" } },
+        {
+          $setOnInsert: {
+            _id: organizationId,
+            name: pending.company,
+            ownerUserId,
+            status: "active",
+          },
+        },
         { upsert: true },
       ).exec(),
     () => Organization.exists({ _id: organizationId }),

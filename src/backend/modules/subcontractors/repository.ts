@@ -3,13 +3,22 @@ import "server-only";
 import { Types } from "mongoose";
 import { Subcontractor } from "./model";
 import { Worker } from "@/backend/modules/workers/model";
-export const findSubcontractors = (
+export const findSubcontractors = async (
   organizationId: string,
   status: "active" | "archived",
   search: string,
   escapedSearch: string,
-) =>
-  Subcontractor.find({
+) => {
+  const matchingWorkerIds = search
+    ? await Worker.find({
+        organizationId,
+        name: { $regex: escapedSearch, $options: "i" },
+      })
+        .distinct("subcontractorId")
+        .exec()
+    : [];
+
+  return Subcontractor.find({
     organizationId,
     status,
     ...(search
@@ -18,6 +27,7 @@ export const findSubcontractors = (
             { name: { $regex: escapedSearch, $options: "i" } },
             { contact: { $regex: escapedSearch, $options: "i" } },
             { email: { $regex: escapedSearch, $options: "i" } },
+            { _id: { $in: matchingWorkerIds } },
           ],
         }
       : {}),
@@ -26,6 +36,7 @@ export const findSubcontractors = (
     .limit(200)
     .lean()
     .exec();
+};
 
 export const countActiveWorkersBySubcontractor = (organizationId: string) =>
   Worker.aggregate([
@@ -42,9 +53,15 @@ export const updateSubcontractorRecord = (
   values: Record<string, unknown>,
 ) =>
   Subcontractor.findOneAndUpdate({ _id: id, organizationId, status: "active" }, values, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   })
+    .lean()
+    .exec();
+
+export const findSubcontractorIndustry = (organizationId: string, id: string) =>
+  Subcontractor.findOne({ _id: id, organizationId, status: "active" })
+    .select("industry")
     .lean()
     .exec();
 

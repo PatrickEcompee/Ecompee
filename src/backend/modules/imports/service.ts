@@ -11,7 +11,8 @@ import {
   workerInputSchema,
   requirementSchema,
 } from "@/backend/modules/records/validation";
-import { listRequirementTemplates } from "@/backend/modules/compliance/service";
+import { listIndustries, listRequirementTemplates } from "@/backend/modules/compliance/service";
+import type { Industry } from "@/shared/validations/industry";
 import { z } from "zod";
 
 const staffRowSchema = z.object({
@@ -37,14 +38,27 @@ export async function previewImport(organizationId: string, type: ImportType, fi
   const validated: ImportRow[] = [];
   const seen = new Set<string>();
   const tenantId = new Types.ObjectId(access.organizationId);
+  const industryResult = await listIndustries(access.organizationId);
+  if (!industryResult.allowed) return industryResult;
+  const industriesByName = new Map(
+    industryResult.industries.filter((item) => item.status !== "archived").flatMap((item) => [
+      [item.value.toLocaleLowerCase("en-IE"), item.value] as const,
+      [item.label.toLocaleLowerCase("en-IE"), item.value] as const,
+    ]),
+  );
 
   const subcontractors = await importsRepository.findSubcontractorsForImport(tenantId);
   const companyByName = new Map(subcontractors.map((item) => [item.normalizedName, item]));
   if (type === "subcontractors") {
     for (const [index, row] of rows.entries()) {
+      const industry = industriesByName.get(String(row.industry ?? "").trim().toLocaleLowerCase("en-IE"));
+      if (!industry) {
+        errors.push({ row: index + 2, message: "Choose an industry configured for this workspace." });
+        continue;
+      }
       const result = subcontractorInputSchema.safeParse({
         name: row.company_name,
-        trade: row.trade,
+        industry,
         contact: row.primary_contact,
         email: row.email,
         phone: row.phone,
@@ -74,6 +88,11 @@ export async function previewImport(organizationId: string, type: ImportType, fi
       existingWorkers.map((item) => `${String(item.subcontractorId)}:${item.normalizedName}`),
     );
     for (const [index, row] of rows.entries()) {
+      const industry = industriesByName.get(String(row.industry ?? "").trim().toLocaleLowerCase("en-IE"));
+      if (!industry) {
+        errors.push({ row: index + 2, message: "Choose an industry configured for this workspace." });
+        continue;
+      }
       const companyName = normalize(String(row.subcontractor_name ?? ""));
       const company = companyByName.get(companyName);
       if (!company || company.status !== "active") {
@@ -83,7 +102,7 @@ export async function previewImport(organizationId: string, type: ImportType, fi
       const result = workerInputSchema.safeParse({
         subcontractorId: company._id.toString(),
         name: row.worker_name,
-        trade: row.trade,
+        industry,
         role: row.role,
       });
       if (!result.success) {
@@ -111,49 +130,38 @@ export async function previewImport(organizationId: string, type: ImportType, fi
   if (type === "requirements") {
     await listRequirementTemplates(access.organizationId);
     const templates = await importsRepository.findRequirementTemplatesForImport(tenantId);
-    const current = new Set(
-      templates.flatMap((template) =>
-        template.requirements.map((item) => `${template.normalizedTrade}:${normalize(item.name)}`),
-      ),
-    );
+    const current = new Set(templates.flatMap((template) =>
+      template.requirements.map((item) => `${template.industry}:${normalize(item.name)}`),
+    ));
     for (const [index, row] of rows.entries()) {
-      const trade = String(row.trade ?? "").trim();
+      const industry = String(row.industry ?? "").trim();
+      const canonicalIndustry = industriesByName.get(industry.toLocaleLowerCase("en-IE"));
       const name = String(row.document_name ?? "").trim();
-      const noExpiry = parseBoolean(row.no_expiry);
-      const renewalMonths = row.renewal_months === "" ? undefined : Number(row.renewal_months);
-      if (noExpiry === null) {
-        errors.push({ row: index + 2, message: "no_expiry must be true/false, yes/no, or 1/0." });
-        continue;
-      }
       const result = requirementSchema.safeParse({
         name,
-        type: row.document_type,
         scope: row.evidence_scope || "company",
-        noExpiry,
-        ...(renewalMonths === undefined ? {} : { renewalMonths }),
       });
-      if (!trade || trade.length > 80) {
-        errors.push({ row: index + 2, message: "Enter a trade name up to 80 characters." });
+      if (!canonicalIndustry) {
+        errors.push({ row: index + 2, message: "Choose an industry configured for this workspace." });
         continue;
       }
       if (!result.success) {
         errors.push({ row: index + 2, message: formatIssue(result.error.issues[0]?.message) });
         continue;
       }
-      const key = `${normalize(trade)}:${normalize(result.data.name)}`;
+      const key = `${industry}:${normalize(result.data.name)}`;
       if (current.has(key) || seen.has(key)) {
         duplicates.push({
           row: index + 2,
           reason:
-            "Requirement already exists for this trade; existing template was left unchanged.",
+            "Requirement already exists for this industry; existing template was left unchanged.",
         });
         continue;
       }
       seen.add(key);
       validated.push({
         rowNumber: index + 2,
-        trade,
-        normalizedTrade: normalize(trade),
+        industry: canonicalIndustry,
         ...result.data,
         normalizedName: normalize(result.data.name),
       });
@@ -320,32 +328,24 @@ export async function confirmImport(organizationId: string, importJobId: string)
         await repository.insertWorkers(rows, access.organizationId, auth.user.id);
       } else if (current.type === "requirements") {
         const requirementRows = rows as unknown as Array<{
-          trade: string;
-          normalizedTrade: string;
+          industry: Industry;
           name: string;
-          type: "Insurance" | "Training" | "Qualification" | "Other record";
           scope: "company" | "worker";
-          noExpiry: boolean;
-          renewalMonths?: number;
         }>;
-        const groups = new Map<string, typeof requirementRows>();
+        const groups = new Map<Industry, typeof requirementRows>();
         for (const row of requirementRows)
-          groups.set(row.normalizedTrade, [...(groups.get(row.normalizedTrade) ?? []), row]);
-        for (const [normalizedTrade, items] of groups) {
+          groups.set(row.industry, [...(groups.get(row.industry) ?? []), row]);
+        for (const [industry, items] of groups) {
           const template = await repository
-            .findRequirementTemplate(access.organizationId, normalizedTrade)
+            .findRequirementTemplate(access.organizationId, industry)
             .exec();
           if (!template)
             await repository.createRequirementTemplate({
               organizationId: access.organizationId,
-              trade: items[0].trade,
-              normalizedTrade,
+              industry,
               requirements: items.map((row) => ({
                 name: row.name,
-                type: row.type,
                 scope: row.scope,
-                noExpiry: row.noExpiry,
-                ...(row.renewalMonths === undefined ? {} : { renewalMonths: row.renewalMonths }),
               })),
               isStarter: false,
               updatedBy: auth.user.id,
@@ -354,10 +354,7 @@ export async function confirmImport(organizationId: string, importJobId: string)
             template.requirements.push(
               ...items.map((row) => ({
                 name: row.name,
-                type: row.type,
                 scope: row.scope,
-                noExpiry: row.noExpiry,
-                ...(row.renewalMonths === undefined ? {} : { renewalMonths: row.renewalMonths }),
               })),
             );
             await repository.saveRequirementTemplate(template, auth.user.id);
@@ -378,13 +375,6 @@ export async function confirmImport(organizationId: string, importJobId: string)
 
 function normalize(value: string) {
   return value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
-}
-
-function parseBoolean(value: string): boolean | null {
-  const normalized = value.trim().toLowerCase();
-  if (["true", "yes", "1"].includes(normalized)) return true;
-  if (["false", "no", "0"].includes(normalized)) return false;
-  return null;
 }
 
 function formatIssue(message?: string) {
