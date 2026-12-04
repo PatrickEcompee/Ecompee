@@ -13,8 +13,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "worker:dev": "tsx watch src/workers/scheduler.ts",
-    "worker:start": "tsx src/workers/scheduler.ts",
+    "worker:dev": "node --conditions=react-server --import tsx --watch src/workers/scheduler.ts",
+    "worker:start": "node --conditions=react-server --import tsx src/workers/scheduler.ts",
+    "worker:run-once": "node --conditions=react-server --import tsx src/workers/scheduler.ts --once",
     "admin:bootstrap": "node --conditions=react-server --import tsx scripts/bootstrap-super-admin.ts",
     "data:migrate:industries": "node --conditions=react-server --import tsx scripts/migrate-trades-to-industries.ts"
   },

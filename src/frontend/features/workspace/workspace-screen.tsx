@@ -34,13 +34,16 @@ import { RequestsOverview } from "@/frontend/features/workspace/requests-overvie
 import { ReportsOverview } from "@/frontend/features/workspace/reports-overview";
 import { WorkspaceSettings } from "@/frontend/features/workspace/workspace-settings";
 import { WorkspaceBilling } from "@/frontend/features/workspace/workspace-billing";
-import { DocumentDetailUnavailable } from "@/frontend/features/workspace/document-detail";
+import { DocumentDetail } from "@/frontend/features/workspace/document-detail";
 import { SubcontractorDetail } from "@/frontend/features/workspace/subcontractor-detail";
 import { WorkerDetail } from "@/frontend/features/workspace/worker-detail";
 import { WorkspaceProfile } from "@/frontend/features/workspace/workspace-profile";
 import { ImportWizard } from "./import-wizard";
 import { WorkspaceUnavailable } from "@/frontend/features/workspace/unavailable";
-import { industryOptions as starterIndustryOptions, type IndustryOption } from "@/shared/validations/industry";
+import {
+  industryOptions as starterIndustryOptions,
+  type IndustryOption,
+} from "@/shared/validations/industry";
 import { listIndustries } from "@/frontend/services/industries";
 import {
   archiveSubcontractor,
@@ -261,7 +264,9 @@ export function WorkspaceScreen({
           toast.success("Worker added.");
         }
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Worker could not be saved. Try again.");
+        toast.error(
+          error instanceof Error ? error.message : "Worker could not be saved. Try again.",
+        );
         return;
       }
     }
@@ -422,17 +427,31 @@ export function WorkspaceScreen({
   } else if (page === "documents" || page === "documents/review") {
     content = (
       <DocumentsOverview
+        organizationId={organizationId}
         basePath={rolePath}
         review={page === "documents/review"}
-        available={false}
       />
     );
   } else if (page === "documents/expiry") {
     content = <WorkspaceUnavailable title="Document expiry" />;
   } else if (page.startsWith("documents/") && page.split("/").length === 2) {
-    content = <DocumentDetailUnavailable basePath={rolePath} />;
-  } else if (page === "requests") {
-    content = <RequestsOverview />;
+    content = (
+      <DocumentDetail
+        organizationId={organizationId}
+        basePath={rolePath}
+        documentId={page.split("/")[1]}
+        canReview
+      />
+    );
+  } else if (page === "requests" || page === "request") {
+    content = (
+      <RequestsOverview
+        organizationId={organizationId}
+        basePath={rolePath}
+        canManage={role !== "reviewer"}
+        startWithNewRequest={page === "request"}
+      />
+    );
   } else if (page === "compliance") {
     content = (
       <ChecklistOverview
@@ -440,7 +459,9 @@ export function WorkspaceScreen({
         organizationId={organizationId}
         onIndustryCreated={(industry) => {
           setIndustries((current) =>
-            current.some((item) => item.value === industry.value) ? current : [...current, industry],
+            current.some((item) => item.value === industry.value)
+              ? current
+              : [...current, industry],
           );
           dispatch({
             type: "load-industries",
@@ -450,7 +471,9 @@ export function WorkspaceScreen({
           });
         }}
         onIndustryUpdated={(industry) => {
-          setIndustries((current) => current.map((item) => item.id === industry.id ? industry : item));
+          setIndustries((current) =>
+            current.map((item) => (item.id === industry.id ? industry : item)),
+          );
           dispatch({ type: "upsert-industry", record: industry });
         }}
         onImport={
@@ -490,7 +513,7 @@ export function WorkspaceScreen({
     ["notifications", "audit-logs", "document-status", "customers", "subscriptions"].includes(page)
   ) {
     content = <WorkspaceUnavailable title={page.replaceAll("-", " ")} />;
-  } else if (page === "request" || page.startsWith("request/")) {
+  } else if (page.startsWith("request/")) {
     content = <WorkspaceUnavailable title="Document requests" />;
   } else {
     content = <NotFound title="Page not found" />;
@@ -577,9 +600,17 @@ export function WorkspaceScreen({
                             : "construction"
                         }
                       >
-                        {industries.filter((option) => option.status !== "archived" || option.value === selectedSubcontractor?.industry).map((option) => (
-                          <option key={option.value} value={option.value}>{option.label}</option>
-                        ))}
+                        {industries
+                          .filter(
+                            (option) =>
+                              option.status !== "archived" ||
+                              option.value === selectedSubcontractor?.industry,
+                          )
+                          .map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
                       </select>
                     </Field>
                     <Field label="Primary contact">
@@ -658,14 +689,27 @@ export function WorkspaceScreen({
                         name="industry"
                         defaultValue={
                           selectedWorker?.industry ??
-                          (industries.some((option) => option.value === selectedSubcontractor?.industry && option.status !== "archived")
+                          (industries.some(
+                            (option) =>
+                              option.value === selectedSubcontractor?.industry &&
+                              option.status !== "archived",
+                          )
                             ? selectedSubcontractor?.industry
-                            : industries.find((option) => option.status !== "archived")?.value ?? "construction")
+                            : (industries.find((option) => option.status !== "archived")?.value ??
+                              "construction"))
                         }
                       >
-                        {industries.filter((option) => option.status !== "archived" || option.value === selectedWorker?.industry).map((option) => (
-                          <option key={option.value} value={option.value}>{option.label}</option>
-                        ))}
+                        {industries
+                          .filter(
+                            (option) =>
+                              option.status !== "archived" ||
+                              option.value === selectedWorker?.industry,
+                          )
+                          .map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
                       </select>
                     </Field>
                     <Field label="Role">

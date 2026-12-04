@@ -115,6 +115,51 @@ export function createInvitationEmailTemplate(input: {
   return { text, html };
 }
 
+export function createDocumentRequestEmailTemplate(input: {
+  organizationName: string;
+  subcontractorName: string;
+  documents: string[];
+  message: string;
+  uploadUrl: string;
+  expiresAt: Date;
+}): EmailTemplateContent {
+  const expiry = input.expiresAt.toLocaleDateString("en-IE", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Europe/Dublin",
+  });
+  const text = [
+    `${input.organizationName} has requested documents from ${input.subcontractorName} through ECOMPEE.`,
+    input.message,
+    `Documents requested:\n${input.documents.map((name) => `- ${name}`).join("\n")}`,
+    `Upload them using this secure link. No ECOMPEE account is needed. The link expires on ${expiry}.`,
+    input.uploadUrl,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const documents = input.documents
+    .map(
+      (name) =>
+        `<tr><td style="padding:10px 14px;border-top:1px solid ${colors.border};color:${colors.navy};font-size:14px;">${escapeHtml(name)}</td></tr>`,
+    )
+    .join("");
+  const html = emailShell(
+    `${input.organizationName} has requested documents through ECOMPEE.`,
+    `${heading("Documents requested")}
+      ${paragraph(`<strong>${escapeHtml(input.organizationName)}</strong> has requested documents from <strong>${escapeHtml(input.subcontractorName)}</strong>.`)}
+      ${input.message ? paragraph(escapeHtml(input.message)) : ""}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 4px;border:1px solid ${colors.border};border-radius:8px;border-collapse:separate;border-spacing:0;background-color:#F6F9FA;">
+        <tr><td style="padding:10px 14px;color:${colors.muted};font-size:12px;font-weight:700;letter-spacing:1px;">DOCUMENTS REQUESTED</td></tr>
+        ${documents}
+      </table>
+      ${actionButton("Upload documents", input.uploadUrl)}
+      ${paragraph(`No ECOMPEE account is needed. This secure link expires on ${escapeHtml(expiry)} and shows only the documents in this request.`, `color:${colors.muted};`)}
+      ${paragraph("If you were not expecting this request, contact the sender before uploading.", `margin-bottom:0;color:${colors.muted};`)}`,
+  );
+  return { text, html };
+}
+
 export function createPasswordResetEmailTemplate(resetUrl: string): EmailTemplateContent {
   const text = `Use this link to reset your password. It expires in 30 minutes. If you did not request this, ignore this email.\n\n${resetUrl}`;
   const html = emailShell(
@@ -124,6 +169,51 @@ export function createPasswordResetEmailTemplate(resetUrl: string): EmailTemplat
       ${actionButton("Reset password", resetUrl)}
       ${paragraph("This link expires in 30 minutes.", `color:${colors.muted};`)}
       ${paragraph("If you did not request this, ignore this email.", `margin-bottom:0;color:${colors.muted};`)}`,
+  );
+  return { text, html };
+}
+
+export function createExpiryReminderEmailTemplate(input: {
+  organizationName: string;
+  documentName: string;
+  ownerName: string;
+  expiryDate: string;
+  daysLeft: number;
+  documentUrl: string;
+}): EmailTemplateContent {
+  const [year, month, day] = input.expiryDate.split("-").map(Number);
+  const expiry = new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-IE", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const status =
+    input.daysLeft > 1
+      ? `expires in ${input.daysLeft} days`
+      : input.daysLeft === 1
+        ? "expires tomorrow"
+        : input.daysLeft === 0
+          ? "expires today"
+          : "has expired";
+  const title = input.daysLeft < 0 ? "Document expired" : "Document expiring";
+  const summary = `${input.documentName} for ${input.ownerName} ${status} (${expiry}).`;
+  const text = [
+    `${input.organizationName}: ${summary}`,
+    "Request a renewed document and review it in ECOMPEE before the current one lapses.",
+    input.documentUrl,
+  ].join("\n\n");
+  const html = emailShell(
+    `${input.organizationName}: ${summary}`,
+    `${heading(title)}
+      ${paragraph(`<strong>${escapeHtml(input.documentName)}</strong> for <strong>${escapeHtml(input.ownerName)}</strong> ${escapeHtml(status)}.`)}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 4px;border:1px solid ${colors.border};border-radius:8px;border-collapse:separate;border-spacing:0;background-color:#F6F9FA;">
+        <tr><td style="padding:10px 14px;color:${colors.muted};font-size:12px;font-weight:700;letter-spacing:1px;">WORKSPACE</td><td style="padding:10px 14px;color:${colors.navy};font-size:14px;">${escapeHtml(input.organizationName)}</td></tr>
+        <tr><td style="padding:10px 14px;border-top:1px solid ${colors.border};color:${colors.muted};font-size:12px;font-weight:700;letter-spacing:1px;">EXPIRY DATE</td><td style="padding:10px 14px;border-top:1px solid ${colors.border};color:${colors.navy};font-size:14px;">${escapeHtml(expiry)}</td></tr>
+      </table>
+      ${actionButton("Open document", input.documentUrl)}
+      ${paragraph("Request a renewed document and review it in ECOMPEE before the current one lapses.", `color:${colors.muted};`)}
+      ${paragraph("You receive this because you are a company admin for this workspace.", `margin-bottom:0;color:${colors.muted};`)}`,
   );
   return { text, html };
 }
