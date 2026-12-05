@@ -88,13 +88,10 @@ export function WorkspaceShell({
   const current = path?.join("/") ?? pathname.slice(rolePath.length).replace(/^\//, "");
   const name = userName || "Signed-in user";
   const tenant = workspaceName || "-";
-  const showProfile = role === "reviewer" || isWorkspaceOwner;
+  const showProfile = role === "contractor" && isWorkspaceOwner;
   const groups =
     role === "reviewer"
-      ? [
-          { title: "WORKSPACE", items: reviewerNav },
-          { title: "ACCOUNT", items: profileNav },
-        ]
+      ? [{ title: "WORKSPACE", items: reviewerNav }]
       : [
           { title: "WORKSPACE", items: contractorNav },
           ...(isWorkspaceOwner ? [{ title: "ORGANISATION", items: organizationNav }] : []),
@@ -219,13 +216,15 @@ export function WorkspaceShell({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <Link
-            href={`${rolePath}/notifications`}
-            aria-label="Notifications"
-            className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5"
-          >
-            <Bell size={16} />
-          </Link>
+          {isWorkspaceOwner && (
+            <Link
+              href={`${rolePath}/notifications`}
+              aria-label="Notifications"
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5"
+            >
+              <Bell size={16} />
+            </Link>
+          )}
           {/* <ThemeToggle /> */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

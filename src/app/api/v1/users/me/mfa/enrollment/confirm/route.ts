@@ -1,0 +1,35 @@
+import { confirmMyMfaEnrollment, UserMfaServiceError } from "@/backend/modules/users/service";
+import { apiError, apiSuccess } from "@/backend/utils/api-response";
+import { mfaEnrollmentConfirmSchema } from "@/shared/validations/profile";
+
+export const runtime = "nodejs";
+
+export async function POST(request: Request) {
+  let input: unknown;
+  try {
+    input = await request.json();
+  } catch {
+    return apiError("VALIDATION_ERROR", "Invalid request.", 400);
+  }
+  const parsed = mfaEnrollmentConfirmSchema.safeParse(input);
+  if (!parsed.success)
+    return apiError("VALIDATION_ERROR", "Enter the six-digit authenticator code.", 400);
+
+  try {
+    return apiSuccess(await confirmMyMfaEnrollment(parsed.data));
+  } catch (error) {
+    if (error instanceof UserMfaServiceError) {
+      if (error.reason === "unauthenticated")
+        return apiError("UNAUTHENTICATED", "Authentication is required.", 401);
+      if (error.reason === "forbidden")
+        return apiError("FORBIDDEN", "MFA settings are not available for this account.", 403);
+      if (error.reason === "rate_limited")
+        return apiError("RATE_LIMITED", "Too many security checks. Try again later.", 429);
+      if (error.reason === "invalid_factor")
+        return apiError("VALIDATION_ERROR", "That authenticator code could not be verified.", 400);
+      if (error.reason === "setup_expired")
+        return apiError("CONFLICT", "This setup has expired. Start again.", 409);
+    }
+    return apiError("SERVICE_UNAVAILABLE", "MFA enrollment could not be completed.", 503);
+  }
+}

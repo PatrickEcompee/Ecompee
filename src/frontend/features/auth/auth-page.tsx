@@ -25,6 +25,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Input } from "@/frontend/components/ui/input";
+import { pageRoutes } from "@/shared/routes/pages";
 
 export type AuthScreen = "login" | "signup" | "verify" | "forgot" | "sent" | "reset";
 const titles: Record<AuthScreen, [string, string]> = {
@@ -218,6 +219,11 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendWaitUntil, setResendWaitUntil] = useState(0);
+  const [challengeToken, setChallengeToken] = useState("");
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [enrollmentRequired, setEnrollmentRequired] = useState(false);
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
+  const [factorCode, setFactorCode] = useState("");
   const [timeNow, setTimeNow] = useState(() => Date.now());
   const resendWait = Math.max(0, Math.ceil((resendWaitUntil - timeNow) / 1000));
   useEffect(() => {
@@ -285,12 +291,19 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
     event.preventDefault();
     const nextErrors: Record<string, string> = {};
     if (
-      ["login", "signup", "forgot"].includes(screen) &&
+      ((screen === "login" && !challengeToken) || ["signup", "forgot"].includes(screen)) &&
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)
     )
       nextErrors.email = "Enter a valid email address.";
-    if (["login", "signup", "reset"].includes(screen) && values.password.length < 6)
+    if (
+      ((screen === "login" && !challengeToken) || ["signup", "reset"].includes(screen)) &&
+      values.password.length < 6
+    )
       nextErrors.password = "Use at least 6 characters.";
+    if (screen === "login" && challengeToken && mfaRequired && !factorCode.trim())
+      nextErrors.factorCode = useRecoveryCode
+        ? "Enter a recovery code."
+        : "Enter your six-digit code.";
     if (screen === "signup" && values.name.trim().length < 2) nextErrors.name = "Enter your name.";
     if (screen === "signup" && values.company.trim().length < 2)
       nextErrors.company = "Enter your company name.";
@@ -379,40 +392,79 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
     }
     setBusy(true);
     try {
-      const result = await signIn("credentials", {
-        email: values.email,
-        password: values.password,
-        redirect: false,
-      });
-      if (result?.ok && !result.error && result.url) {
-        router.replace("/workspace");
-        router.refresh();
-        return;
-      }
-      if (result?.error === "CredentialsSignin") {
-        const {
-          ok,
-          status,
-          payload: data,
-        } = await postAuth<{ error?: { message?: string } }>("resume-registration", {
-          email: values.email,
-          password: values.password,
-        });
-        if (ok) {
-          sessionStorage.setItem("ecompee-verification-email-sent", "1");
-          router.push("/verify");
-          return;
-        }
-        if (status === 429 || status >= 500) {
+      let nextChallengeToken = challengeToken;
+      let nextMfaRequired = mfaRequired;
+      let nextEnrollmentRequired = enrollmentRequired;
+      if (!nextChallengeToken) {
+        const preAuth = await postAuth<{
+          data?: { challengeToken?: string; mfaRequired?: boolean; enrollmentRequired?: boolean };
+          error?: { message?: string };
+        }>("pre-auth", { email: values.email, password: values.password });
+        if (preAuth.ok && preAuth.payload?.data?.challengeToken) {
+          nextChallengeToken = preAuth.payload.data.challengeToken;
+          nextMfaRequired = Boolean(preAuth.payload.data.mfaRequired);
+          nextEnrollmentRequired = Boolean(preAuth.payload.data.enrollmentRequired);
+          setChallengeToken(nextChallengeToken);
+          setMfaRequired(nextMfaRequired);
+          setEnrollmentRequired(nextEnrollmentRequired);
+          setValues((current) => ({ ...current, password: "" }));
+          if (nextMfaRequired) {
+            setFactorCode("");
+            setErrors({});
+            return;
+          }
+        } else if (preAuth.status === 401) {
+          const {
+            ok,
+            status,
+            payload: data,
+          } = await postAuth<{ error?: { message?: string } }>("resume-registration", {
+            email: values.email,
+            password: values.password,
+          });
+          if (ok) {
+            sessionStorage.setItem("ecompee-verification-email-sent", "1");
+            router.push("/verify");
+            return;
+          }
+          if (status === 429 || status >= 500) {
+            showError(
+              data?.error?.message ?? "Sign-in is temporarily unavailable. Please try again later.",
+            );
+            return;
+          }
           showError(
-            data?.error?.message ?? "Sign-in is temporarily unavailable. Please try again later.",
+            "Unable to sign in. Check your email and password. If your registration is unverified, it may have expired or reached its attempt limit.",
+          );
+          return;
+        } else {
+          showError(
+            preAuth.payload?.error?.message ??
+              "Sign-in is temporarily unavailable. Please try again shortly.",
           );
           return;
         }
       }
+
+      const result = await signIn("credentials", {
+        preAuthToken: nextChallengeToken,
+        ...(nextMfaRequired
+          ? useRecoveryCode
+            ? { recoveryCode: factorCode }
+            : { totpCode: factorCode }
+          : {}),
+        redirect: false,
+      });
+      if (result?.ok && !result.error) {
+        router.replace(nextEnrollmentRequired ? pageRoutes.mfaSetup : pageRoutes.workspace);
+        router.refresh();
+        return;
+      }
       showError(
         result?.error === "CredentialsSignin"
-          ? "Unable to sign in. Check your email and password. If your registration is unverified, it may have expired or reached its attempt limit."
+          ? nextMfaRequired
+            ? "That authenticator or recovery code could not be verified. Try again or use another recovery code."
+            : "Unable to sign in. Check your email and password. If your registration is unverified, it may have expired or reached its attempt limit."
           : "Sign-in is temporarily unavailable. Please try again shortly.",
       );
     } catch {
@@ -421,7 +473,10 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
       setBusy(false);
     }
   }
-  const [title, subtitle] = titles[screen];
+  const [title, subtitle] =
+    screen === "login" && challengeToken && mfaRequired
+      ? ["Verify your sign-in", "Enter a code from your authenticator app or use a recovery code."]
+      : titles[screen];
   const isLogin = screen === "login";
   return (
     <main className="flex min-h-[100svh] items-center justify-center bg-[var(--background)] px-5 py-12">
@@ -486,7 +541,8 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
                   />
                 </>
               )}
-              {(["login", "signup", "forgot"] as AuthScreen[]).includes(screen) && (
+              {((screen === "login" && !challengeToken) ||
+                ["signup", "forgot"].includes(screen)) && (
                 <Field
                   label={isLogin ? "Email" : "Email address"}
                   name="email"
@@ -497,7 +553,8 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
                   error={errors.email}
                 />
               )}
-              {(["login", "signup", "reset"] as AuthScreen[]).includes(screen) && (
+              {((screen === "login" && !challengeToken) ||
+                ["signup", "reset"].includes(screen)) && (
                 <div>
                   <div className="relative">
                     {isLogin && (
@@ -518,6 +575,42 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
                       error={errors.password}
                     />
                   </div>
+                </div>
+              )}
+              {screen === "login" && challengeToken && mfaRequired && (
+                <div className="grid gap-3">
+                  <Field
+                    label={useRecoveryCode ? "Recovery code" : "Authenticator code"}
+                    name="factorCode"
+                    value={factorCode}
+                    onChange={setFactorCode}
+                    autoComplete={useRecoveryCode ? "off" : "one-time-code"}
+                    error={errors.factorCode}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseRecoveryCode(!useRecoveryCode);
+                      setFactorCode("");
+                      setErrors({});
+                    }}
+                    className="text-body-small justify-self-start text-[var(--accent)]"
+                  >
+                    {useRecoveryCode ? "Use authenticator code" : "Use a recovery code"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChallengeToken("");
+                      setMfaRequired(false);
+                      setEnrollmentRequired(false);
+                      setFactorCode("");
+                      setUseRecoveryCode(false);
+                    }}
+                    className="text-body-small justify-self-start text-[var(--muted)]"
+                  >
+                    Back to password
+                  </button>
                 </div>
               )}
               {(screen === "signup" || screen === "reset") && (
@@ -565,7 +658,9 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
                           ? "Sending…"
                           : "Resetting password…"
                   : isLogin
-                    ? "Sign in"
+                    ? challengeToken && mfaRequired
+                      ? "Verify and sign in"
+                      : "Sign in"
                     : screen === "signup"
                       ? "Create account"
                       : screen === "verify"
@@ -594,7 +689,9 @@ export function AuthPage({ screen }: { screen: AuthScreen }) {
               )}
               <p className="text-body-small text-center leading-5 text-[var(--muted)]">
                 {isLogin
-                  ? "Sign in with your email and password."
+                  ? challengeToken && mfaRequired
+                    ? "Enter a code from your authenticator app or use a one-time recovery code."
+                    : "Sign in with your email and password."
                   : screen === "signup" || screen === "verify"
                     ? "A verification code expires after 15 minutes."
                     : "For your security, reset links expire after 30 minutes."}

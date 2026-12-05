@@ -2,10 +2,25 @@ const segment = (value: string) => encodeURIComponent(value);
 
 export const apiRoutes = {
   auth: {
+    preAuth: "/api/v1/auth/pre-auth",
     acceptInvitation: "/api/v1/auth/accept-invitation",
     resendVerification: "/api/v1/auth/resend-verification",
     resumeRegistration: "/api/v1/auth/resume-registration",
     authAction: (action: string) => `/api/v1/auth/${segment(action)}`,
+  },
+  user: {
+    me: "/api/v1/users/me",
+    password: "/api/v1/users/me/password",
+    mfa: {
+      status: "/api/v1/users/me/mfa",
+      enrollment: "/api/v1/users/me/mfa/enrollment",
+      confirmEnrollment: "/api/v1/users/me/mfa/enrollment/confirm",
+      recoveryCodes: "/api/v1/users/me/mfa/recovery-codes",
+      disableMfa: "/api/v1/users/me/mfa/disable",
+    },
+  },
+  admin: {
+    userMfaReset: "/api/v1/admin/users/mfa-reset",
   },
   organization: (organizationId: string) => {
     const base = `/api/v1/organizations/${segment(organizationId)}`;

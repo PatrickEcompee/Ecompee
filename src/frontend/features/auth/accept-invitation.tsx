@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { postAuth } from "@/frontend/services/auth";
+import { PasswordInput } from "@/frontend/components/ui/password-input";
 
 type InvitationResponse = {
   data?: { message?: string; email?: string; sessionMatchesInvite?: boolean };
@@ -46,9 +47,23 @@ export function AcceptInvitation() {
       }
 
       try {
+        const preAuth = await postAuth<{
+          data?: { challengeToken?: string; mfaRequired?: boolean; enrollmentRequired?: boolean };
+        }>("pre-auth", { email: invitation.email, password });
+        const challenge = preAuth.payload?.data;
+        if (
+          !preAuth.ok ||
+          !challenge?.challengeToken ||
+          challenge.mfaRequired ||
+          challenge.enrollmentRequired
+        ) {
+          toast.info(
+            "Invitation accepted. Sign in to complete account security and open your workspace.",
+          );
+          return;
+        }
         const signInResult = await signIn("credentials", {
-          email: invitation.email,
-          password,
+          preAuthToken: challenge.challengeToken,
           redirect: false,
         });
         if (signInResult?.ok && !signInResult.error) {
@@ -121,9 +136,8 @@ export function AcceptInvitation() {
                   </label>
                   <label className="text-body grid gap-1">
                     Password
-                    <input
+                    <PasswordInput
                       required
-                      type="password"
                       minLength={12}
                       autoComplete="new-password"
                       value={password}

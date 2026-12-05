@@ -12,8 +12,9 @@ export const DialogClose = DialogPrimitive.Close;
 export function DialogContent({
   className,
   children,
+  showCloseButton = true,
   ...props
-}: ComponentProps<typeof DialogPrimitive.Content>) {
+}: ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
@@ -25,12 +26,14 @@ export function DialogContent({
         {...props}
       >
         {children}
-        <DialogPrimitive.Close
-          className="text-muted hover:bg-surface-raised hover:text-foreground absolute top-4 right-4 rounded-lg p-1"
-          aria-label="Close dialog"
-        >
-          <X size={16} />
-        </DialogPrimitive.Close>
+        {showCloseButton && (
+          <DialogPrimitive.Close
+            className="text-muted hover:bg-surface-raised hover:text-foreground absolute top-4 right-4 rounded-lg p-1"
+            aria-label="Close dialog"
+          >
+            <X size={16} />
+          </DialogPrimitive.Close>
+        )}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

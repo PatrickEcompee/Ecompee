@@ -1,7 +1,10 @@
 "use client";
 
+import { useState, type FormEvent } from "react";
 import { Search, UsersRound, UserCheck, MailPlus, UserX } from "lucide-react";
+import { toast } from "sonner";
 import { EmptyState } from "@/frontend/components/shared/empty-state";
+import { resetCompanyAdminMfa } from "@/frontend/services/mfa";
 
 const users: string[][] = [];
 const panel =
@@ -10,6 +13,11 @@ const select =
   "h-9 min-w-0 rounded-xl border border-[var(--border)] bg-[#14283a] px-3 text-body-small text-[var(--foreground)]";
 
 export function AdminUsers() {
+  const [resetEmail, setResetEmail] = useState("");
+  const [verificationReference, setVerificationReference] = useState("");
+  const [resetReason, setResetReason] = useState("");
+  const [ownerContactVerified, setOwnerContactVerified] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
   const metrics = [
     ["Total users", users.length, "Across all organisations", UsersRound],
     ["Active", users.filter((user) => user[4] === "Active").length, "Can sign in", UserCheck],
@@ -21,6 +29,29 @@ export function AdminUsers() {
     ],
     ["Suspended", users.filter((user) => user[4] === "Suspended").length, "Access blocked", UserX],
   ] as const;
+
+  async function submitMfaReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ownerContactVerified) return;
+    setResetBusy(true);
+    try {
+      const result = await resetCompanyAdminMfa({
+        email: resetEmail,
+        verificationReference,
+        reason: resetReason,
+        ownerContactVerified: true,
+      });
+      toast.success(result.message);
+      setResetEmail("");
+      setVerificationReference("");
+      setResetReason("");
+      setOwnerContactVerified(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The MFA reset could not be completed.");
+    } finally {
+      setResetBusy(false);
+    }
+  }
 
   return (
     <>
@@ -36,6 +67,63 @@ export function AdminUsers() {
           recorded in the audit log.
         </p>
       </div>
+      <section className={`${panel} mb-4`}>
+        <h2 className="text-card-title font-semibold">Reset a Company Admin authenticator</h2>
+        <p className="text-body-small mt-2 max-w-3xl text-[var(--muted)]">
+          Verify the request through the organization’s recorded owner contact before submitting.
+          The reset signs out all sessions and requires the owner to enroll a new authenticator.
+        </p>
+        <form onSubmit={submitMfaReset} className="mt-4 grid gap-3 md:grid-cols-2">
+          <label className="text-body-small grid gap-1">
+            Company Admin sign-in email
+            <input
+              required
+              type="email"
+              autoComplete="email"
+              value={resetEmail}
+              onChange={(event) => setResetEmail(event.target.value)}
+              className={select}
+            />
+          </label>
+          <label className="text-body-small grid gap-1">
+            Owner-contact verification reference
+            <input
+              required
+              minLength={4}
+              maxLength={160}
+              value={verificationReference}
+              onChange={(event) => setVerificationReference(event.target.value)}
+              className={select}
+            />
+          </label>
+          <label className="text-body-small grid gap-1 md:col-span-2">
+            Reason for reset
+            <textarea
+              required
+              minLength={10}
+              maxLength={500}
+              value={resetReason}
+              onChange={(event) => setResetReason(event.target.value)}
+              className="text-body-small min-h-20 rounded-xl border border-[var(--border)] bg-[#14283a] px-3 py-2"
+            />
+          </label>
+          <label className="text-body-small flex items-start gap-2 md:col-span-2">
+            <input
+              type="checkbox"
+              required
+              checked={ownerContactVerified}
+              onChange={(event) => setOwnerContactVerified(event.target.checked)}
+            />
+            I verified the request using the organization’s recorded owner contact.
+          </label>
+          <button
+            className="text-button w-fit rounded-lg bg-[var(--accent)] px-4 py-2 text-[#061626] disabled:opacity-50"
+            disabled={resetBusy || !ownerContactVerified}
+          >
+            {resetBusy ? "Resetting…" : "Reset MFA and require reenrollment"}
+          </button>
+        </form>
+      </section>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {metrics.map(([title, value, detail, Icon], index) => (
           <div

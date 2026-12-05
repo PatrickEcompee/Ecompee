@@ -5,7 +5,7 @@ import { pageRoutes } from "@/shared/routes/pages";
 
 export default async function Page({ params }: { params: Promise<{ organizationId: string }> }) {
   const { organizationId } = await params;
-  const access = await authorizeCurrentTenantAccess(organizationId, "organization:read");
+  const access = await authorizeCurrentTenantAccess(organizationId, "compliance:read");
   if (!access.allowed) {
     if (access.reason === "unauthenticated") redirect(pageRoutes.login);
     notFound();

@@ -50,3 +50,26 @@ describe("environment validation", () => {
       ]);
   });
 });
+
+describe("MFA environment validation", () => {
+  it("accepts an optional base64 encoded 32-byte MFA key", () => {
+    expect(
+      parseServerEnv({ MFA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64") }).success,
+    ).toBe(true);
+    expect(parseServerEnv({}).success).toBe(true);
+  });
+
+  it("rejects a malformed or wrong-length MFA key when provided", () => {
+    expect(parseServerEnv({ MFA_ENCRYPTION_KEY: "not-base64!" }).success).toBe(false);
+    expect(
+      parseServerEnv({ MFA_ENCRYPTION_KEY: Buffer.alloc(16).toString("base64") }).success,
+    ).toBe(false);
+  });
+
+  it("does not expose the MFA encryption key in public configuration", () => {
+    const result = parsePublicEnv({ MFA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64") });
+
+    expect(result.success).toBe(true);
+    if (result.success) expect(Object.keys(result.data)).not.toContain("MFA_ENCRYPTION_KEY");
+  });
+});

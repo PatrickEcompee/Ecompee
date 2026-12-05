@@ -132,6 +132,7 @@ export function WorkspaceScreen({
   workspaceName,
 }: Props) {
   const router = useRouter();
+  const [displayName, setDisplayName] = useState(userName || "Signed-in user");
   const rolePath = basePath;
   const { state, dispatch } = useWorkspaceState();
   const [dialog, setDialog] = useState("");
@@ -155,6 +156,7 @@ export function WorkspaceScreen({
   ].includes(dialog);
 
   useEffect(() => {
+    if (role === "reviewer") return;
     const loadRecords = async () => {
       try {
         const [
@@ -199,7 +201,7 @@ export function WorkspaceScreen({
       }
     };
     void loadRecords();
-  }, [dispatch, organizationId]);
+  }, [dispatch, organizationId, role]);
 
   async function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -478,10 +480,11 @@ export function WorkspaceScreen({
   } else if (page === "profile") {
     content = (
       <WorkspaceProfile
-        userName={userName}
+        userName={displayName}
         userEmail={userEmail}
         workspaceName={workspaceName}
         role={role}
+        onNameChange={setDisplayName}
       />
     );
   } else if (page === "settings") {

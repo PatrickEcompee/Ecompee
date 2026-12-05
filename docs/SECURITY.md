@@ -4,9 +4,9 @@
 
 - Strict TypeScript, Zod request/environment validation, server-only boundaries, secure baseline response headers, a protected readiness endpoint, password hashing helpers, a permission matrix and tenant membership checks are present.
 - Auth.js uses a server-side email/password Credentials provider backed by active MongoDB User and OrganizationMembership records. Password hashes are excluded from normal model reads and compared with bcrypt. No demo account, hard-coded credential or bypass exists.
-- Login is connected to Auth.js for provisioned active records. Signup, invitation acceptance, email verification, and password reset APIs are available in production but remain unverified. Configure edge rate limiting and complete security verification before exposing them to public traffic. Application-layer login throttling and account recovery are not implemented.
+- Login is connected to Auth.js for provisioned active records. Password verification now creates a short-lived, hashed pre-auth challenge; Auth.js issues a session only after the challenge and any required TOTP or one-time recovery code pass. Password attempts are account-keyed in MongoDB, while edge rate limiting still needs to be configured and verified before public exposure.
 - `npm run admin:bootstrap` creates only the first ECOMPEE Super Admin. It prompts for name/email, reads the password without echoing it, requires the operator to type `CREATE`, and enforces a unique partial index for the platform role. Run it only from an authorized server terminal with the intended MongoDB configured. It does not create default credentials.
-- Before internet-facing deployment, configure and verify request throttling for Auth.js credential callback routes at Nginx or another approved edge. The app does not claim distributed rate limiting.
+- Before internet-facing deployment, configure and verify shared edge throttling for `/api/v1/auth/pre-auth`, the Auth.js credential callback, and MFA enrollment, recovery, disable and reset routes. MongoDB account limits cover five password attempts and five MFA-factor attempts per account per 15-minute window; edge throttling still protects broader traffic.
 - Password helper uses bcrypt with a 6-character minimum and 12 work factor. Confirm the final password policy, throttling, reset, verification, session invalidation and recovery flows before launch.
 - Session JWT maximum age is eight hours; cookie security is enforced in production by Auth.js/HTTPS. Revisit idle timeout, rotation, revocation and CSRF behaviour as part of the authentication module.
 
@@ -20,7 +20,15 @@ Secure upload links must be high entropy, scoped to one organization/resource an
 
 ## MFA and account safety
 
-Prepare Auth.js so MFA can be added before session issuance. MFA method (TOTP, WebAuthn/passkeys, or another agreed option), mandatory roles, enrollment, recovery codes, account recovery, enforcement and support procedures are pending client confirmation. Do not create placeholder MFA or imply MFA is active.
+- Optional TOTP MFA is available to ECOMPEE Super Admins and Company Admin owners only. Non-owner Company Admins and Reviewers cannot manage MFA. TOTP is compatible with Google Authenticator, Microsoft Authenticator and other standards-based apps.
+- Set `MFA_ENCRYPTION_KEY` to a base64-encoded 32-byte value generated outside the repository (for example, `openssl rand -base64 32`). Keep it in the server secret store only. An absent key leaves non-MFA startup available but every MFA encryption/decryption operation fails closed; malformed or wrong-length values fail environment validation.
+- Back up the encryption key securely with the database backups. Do not rotate it without decrypting and re-encrypting active and pending MFA secrets first; a lost key makes those authenticator secrets unusable and requires account recovery.
+- Production disables Mongoose auto-indexing. Run `npm run admin:mfa-indexes` against the intended database before enabling MFA routes, then verify the challenge and rate-limit TTL indexes exist.
+- MFA login commits factor use and challenge consumption in a MongoDB transaction. Production MongoDB must run as a replica set or sharded cluster with transaction support; standalone MongoDB is not sufficient.
+- Recovery codes are shown once and stored as salted hashes. MFA disable requires the current password plus a valid TOTP or unused recovery code and revokes sessions.
+- A Super Admin may reset an owner Company Admin's MFA after verifying the request through the organization's recorded owner contact. The action records actor, target, organization, reference, reason and correlation ID, clears old factors, revokes sessions and requires new enrollment. This operation grants no customer-document access.
+- Super Admin lockout uses `npm run admin:mfa-break-glass` from an authorized terminal. It requires the intended environment and database name, a target Super Admin, two distinct operations identities, an identity-check case/reference, a reason and typed confirmation. The operations owner and second approver perform identity checks outside the app; both the authorized and completed actions are audited.
+- Verify account-keyed limits and configure shared edge rate limiting before public deployment. This application does not claim distributed edge throttling.
 
 ## Application and infrastructure
 
@@ -38,7 +46,7 @@ Target EU-based application hosting, MongoDB region, R2 EU jurisdiction restrict
 ## Pending client decisions
 
 - Self-hosted MongoDB versus Atlas, and database region.
-- MFA method, required roles, enrollment, recovery and enforcement policy.
+- Production MFA encryption-key custody and tested shared edge rate limiting.
 - Session lifetime and account recovery policies.
 - R2 account/bucket EU jurisdiction, retention and malware scanning arrangements.
 - SMTP provider and sender domain.

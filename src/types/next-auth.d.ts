@@ -7,12 +7,14 @@ declare module "next-auth" {
       id: string;
       platformRole: PlatformRole | null;
       sessionVersion?: number;
+      mfaEnrollmentRequired: boolean;
     } & DefaultSession["user"];
   }
 
   interface User {
     platformRole: PlatformRole | null;
     sessionVersion: number;
+    mfaEnrollmentRequired: boolean;
   }
 }
 
@@ -20,5 +22,6 @@ declare module "next-auth/jwt" {
   interface JWT {
     platformRole?: PlatformRole | null;
     sessionVersion?: number;
+    mfaEnrollmentRequired?: boolean;
   }
 }

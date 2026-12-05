@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
-import { getCurrentSession } from "@/backend/auth/session";
+import { requireSession } from "@/backend/auth/session";
 import { Organization } from "@/backend/modules/organizations/models/organization";
 import { authorizeCurrentTenantAccess } from "@/backend/security/tenant-access";
 import { WorkspaceShell } from "@/frontend/features/workspace/workspace-shell";
@@ -15,7 +15,7 @@ export default async function TenantWorkspaceLayout({
   params: Promise<{ organizationId: string }>;
 }) {
   const { organizationId } = await params;
-  const access = await authorizeCurrentTenantAccess(organizationId, "organization:read");
+  const access = await authorizeCurrentTenantAccess(organizationId, "workspace:access");
   if (!access.allowed) {
     if (access.reason === "unauthenticated") redirect(pageRoutes.login);
     if (access.reason === "forbidden") notFound();
@@ -31,7 +31,8 @@ export default async function TenantWorkspaceLayout({
     .lean()
     .exec();
   if (!organization) notFound();
-  const session = await getCurrentSession();
+  const session = await requireSession();
+  if (!session.authenticated) redirect(pageRoutes.login);
   const role = access.role === "contractor_admin" ? "contractor" : "reviewer";
   const basePath = pageRoutes.workspaceForOrganization(access.organizationId);
 
@@ -42,7 +43,7 @@ export default async function TenantWorkspaceLayout({
         isWorkspaceOwner={access.isOwner}
         basePath={basePath}
         workspaceName={organization.name}
-        userName={session?.user?.name}
+        userName={session.user.name}
       >
         {children}
       </WorkspaceShell>

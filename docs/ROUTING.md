@@ -14,7 +14,7 @@ src/app/
 
 ## Route handling pattern
 
-Most `/workspace/[organizationId]/...` pages are thin wrappers that pass the organization ID and path segments to `TenantDashboard` in `src/frontend/features/workspace/authenticated-dashboard.tsx`. The tenant layout also checks membership, loads the organization name, and mounts `WorkspaceStateProvider` and `WorkspaceShell`. `TenantDashboard` checks access again, rejects reviewer access to company-admin sections, and renders the shared `WorkspaceScreen` dispatcher. The duplicate layout/dashboard access check is present in the current implementation.
+Most `/workspace/[organizationId]/...` pages are thin wrappers that pass the organization ID and path segments to `TenantDashboard` in `src/frontend/features/workspace/authenticated-dashboard.tsx`. The tenant layout also checks membership, loads the organization name, and mounts `WorkspaceStateProvider` and `WorkspaceShell`. `TenantDashboard` checks access again and limits Staff Reviewers to Overview, Documents, Review Queue and document-detail paths before rendering the shared `WorkspaceScreen` dispatcher. The direct compliance page uses its own permission check. The duplicate layout/dashboard access check is present in the current implementation.
 
 `/workspace` resolves the current user's organizations and selects the sole organization or presents a workspace chooser. The organization ID in the URL is a requested tenant scope, never proof of access. Route guards do not replace authorization in each API operation.
 

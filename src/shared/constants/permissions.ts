@@ -1,6 +1,7 @@
 import type { UserRole } from "@/shared/types/tenant";
 
 export const permissions = [
+  "workspace:access",
   "organization:read",
   "organization:manage",
   "compliance:read",
@@ -17,11 +18,9 @@ export type Permission = (typeof permissions)[number];
 const rolePermissions: Record<Exclude<UserRole, "platform_super_admin">, readonly Permission[]> = {
   contractor_admin: permissions,
   contractor_reviewer: [
-    "organization:read",
-    "compliance:read",
+    "workspace:access",
     "documents:read",
     "documents:review",
-    "reports:read",
   ],
 };
 

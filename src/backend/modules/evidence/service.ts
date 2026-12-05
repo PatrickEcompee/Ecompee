@@ -35,7 +35,7 @@ export async function listEvidenceMetadata(
   ownerType: "company" | "worker",
   ownerId: string,
 ) {
-  const access = await authorizeCurrentTenantAccess(organizationId, "compliance:read");
+  const access = await authorizeCurrentTenantAccess(organizationId, "documents:read");
   if (!access.allowed) return access;
   if (!Types.ObjectId.isValid(ownerId))
     return { allowed: false as const, reason: "not_found" as const };

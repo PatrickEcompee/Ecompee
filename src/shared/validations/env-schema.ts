@@ -4,6 +4,14 @@ const emptyToUndefined = (value: unknown) =>
   typeof value === "string" && value.trim() === "" ? undefined : value;
 const optionalNonEmpty = z.preprocess(emptyToUndefined, z.string().trim().min(1).optional());
 const optionalEmail = z.preprocess(emptyToUndefined, z.string().email().optional());
+const optionalMfaEncryptionKey = z.preprocess(
+  emptyToUndefined,
+  z
+    .string()
+    .regex(/^[A-Za-z0-9+/]{43}=$/, "must be a base64-encoded 32-byte key")
+    .refine((value) => Buffer.from(value, "base64").length === 32, "must decode to 32 bytes")
+    .optional(),
+);
 
 export const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -22,6 +30,7 @@ export const serverEnvSchema = z.object({
   ),
   MONGODB_TLS: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),
   AUTH_SECRET: optionalNonEmpty,
+  MFA_ENCRYPTION_KEY: optionalMfaEncryptionKey,
   INTERNAL_HEALTH_TOKEN: optionalNonEmpty,
   R2_ACCOUNT_ID: optionalNonEmpty,
   R2_ACCESS_KEY_ID: optionalNonEmpty,

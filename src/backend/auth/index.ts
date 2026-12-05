@@ -8,8 +8,9 @@ import { getServerEnv } from "@/config/env";
 import { connectDatabase } from "@/backend/database/mongoose";
 import { OrganizationMembership } from "@/backend/modules/organizations/models/membership";
 import { User } from "@/backend/modules/users/models/user";
-import { verifyPassword } from "@/backend/security/passwords";
-import { credentialsSchema } from "@/shared/validations/auth";
+import { createLoginCompletionService } from "@/backend/auth/pre-auth";
+import { preAuthRepository } from "@/backend/auth/pre-auth-repository";
+import { preAuthCredentialsSchema } from "@/shared/validations/auth";
 import { VERIFICATION_LOGIN_COOKIE } from "@/backend/auth/registration";
 
 const env = getServerEnv();
@@ -21,6 +22,9 @@ export const authOptions: NextAuthOptions = {
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        preAuthToken: { label: "Pre-authentication ticket", type: "text" },
+        totpCode: { label: "Authenticator code", type: "text" },
+        recoveryCode: { label: "Recovery code", type: "text" },
         verification: { label: "Verification", type: "text" },
       },
       async authorize(credentials) {
@@ -37,17 +41,25 @@ export const authOptions: NextAuthOptions = {
                 status: "active",
               },
               { $unset: { verificationLoginHash: 1, verificationLoginExpiresAt: 1 } },
-            ).exec();
-          } else {
-            const parsed = credentialsSchema.safeParse(credentials);
-            if (!parsed.success) return null;
-            user = await User.findOne({ email: parsed.data.email }).select("+passwordHash").exec();
-            if (
-              !user ||
-              !user.passwordHash ||
-              !(await verifyPassword(parsed.data.password, user.passwordHash))
             )
-              return null;
+              .select("+mfaSecret.iv +mfaSecret.ciphertext +mfaSecret.authTag +mfaEnabledAt")
+              .exec();
+            if (user?.mfaEnabledAt && user.mfaSecret?.ciphertext) return null;
+          } else {
+            const parsed = preAuthCredentialsSchema.safeParse(credentials);
+            if (!parsed.success) return null;
+            const completion = createLoginCompletionService(preAuthRepository);
+            const authenticated = await completion.complete(parsed.data.preAuthToken, {
+              totpCode: parsed.data.totpCode,
+              recoveryCode: parsed.data.recoveryCode,
+            });
+            if (!authenticated) return null;
+            return {
+              ...authenticated,
+              platformRole: authenticated.platformRole,
+              sessionVersion: authenticated.sessionVersion,
+              mfaEnrollmentRequired: authenticated.mfaEnrollmentRequired,
+            };
           }
 
           if (!user || user.status !== "active") return null;
@@ -66,6 +78,7 @@ export const authOptions: NextAuthOptions = {
             email: user.email,
             platformRole: user.platformRole ?? null,
             sessionVersion: user.sessionVersion ?? 0,
+            mfaEnrollmentRequired: Boolean(user.mfaEnrollmentRequired),
           };
         } catch {
           throw new Error("Authentication is temporarily unavailable.");
@@ -82,6 +95,7 @@ export const authOptions: NextAuthOptions = {
         token.sub = user.id;
         token.platformRole = user.platformRole;
         token.sessionVersion = user.sessionVersion;
+        token.mfaEnrollmentRequired = user.mfaEnrollmentRequired;
       }
       return token;
     },
@@ -90,6 +104,7 @@ export const authOptions: NextAuthOptions = {
         session.user.id = token.sub;
         session.user.platformRole = token.platformRole ?? null;
         session.user.sessionVersion = token.sessionVersion;
+        session.user.mfaEnrollmentRequired = Boolean(token.mfaEnrollmentRequired);
       }
       return session;
     },

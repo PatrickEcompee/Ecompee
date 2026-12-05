@@ -71,7 +71,7 @@ V1 is a responsive web application. Subcontractors and their workers do not have
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | ECOMPEE Super Admin  | Platform administration. No implicit access to customer document contents. Customer-document access requires a documented, authorized purpose and an audit event before access is enabled. |
 | Company Admin        | Full permitted access to its own organization, staff, subcontractors, workers, requirements, requests, evidence, settings and subscription views. Cannot access another organization.      |
-| Staff Reviewer       | Access only to assigned/allowed review and workspace functions. Cannot perform Company Admin or platform-only actions. Exact V1 permission matrix is approved at the Milestone 2 gate.     |
+| Staff Reviewer       | Access only to its assigned tenant and the WORKSPACE pages Overview, Documents and Review Queue (including allowed document detail views). Cannot access Profile, Organization sections, other workspace pages, or Company Admin/platform-only actions. |
 | Contractor employee  | An invited Company Admin or Staff Reviewer account in the contractor organization.                                                                                                         |
 | Subcontractor        | A business/person record owned by a contractor organization; no login in V1. Receives scoped request links.                                                                                |
 | Subcontractor worker | A worker record belonging to a subcontractor; no login or role in V1. May be the subject of worker-level evidence and reminders through agreed contacts.                                   |
@@ -155,7 +155,7 @@ Milestone estimates below are inherited from the earlier delivery plan. CSV/Exce
 
 **Acceptance:** Two organizations can complete account setup and reach their own workspaces; direct URL/API attempts across tenants are denied; staff permissions differ from Company Admin; auth flows complete; staging and setup notes are available.
 
-**Clarification gate before M2 auth work:** Confirm the Staff Reviewer permission matrix, MFA method/enforcement/recovery, privileged platform access procedure and login/rate-limit policy. The five-role advanced model remains deferred.
+**Clarification gate before M2 auth work:** The user approved Staff Reviewer page access on 4 December 2026 as Overview, Documents and Review Queue only; confirm any remaining action-level permissions, MFA method/enforcement/recovery, privileged platform access procedure and login/rate-limit policy. The five-role advanced model remains deferred.
 
 ### Milestone 3 — Subcontractors, contractor staff, workers, checklists and imports
 

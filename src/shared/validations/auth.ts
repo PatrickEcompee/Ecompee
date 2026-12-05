@@ -19,6 +19,20 @@ export const credentialsSchema = z.object({
 export type CredentialsInput = z.input<typeof credentialsSchema>;
 export type Credentials = z.output<typeof credentialsSchema>;
 
+export const preAuthCredentialsSchema = z
+  .object({
+    preAuthToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    totpCode: z
+      .string()
+      .regex(/^\d{6}$/)
+      .optional(),
+    recoveryCode: z.string().trim().min(8).max(40).optional(),
+  })
+  .refine(
+    (credentials) =>
+      Number(Boolean(credentials.totpCode)) + Number(Boolean(credentials.recoveryCode)) <= 1,
+  );
+
 export const registrationSchema = z.object({
   name: z.string().trim().min(2).max(120),
   company: z.string().trim().min(2).max(160),

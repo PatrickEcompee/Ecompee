@@ -25,6 +25,7 @@ import { EmptyState } from "@/frontend/components/shared/empty-state";
 import { SignOutDialog } from "@/frontend/components/shared/sign-out-dialog";
 import { AdminSettings } from "./admin-settings";
 import { AdminUsers } from "./admin-users";
+import { AccountProfile } from "@/frontend/features/account/account-profile";
 
 const navigation = [
   {
@@ -309,7 +310,15 @@ function Toggle({
   );
 }
 
-export function AdminScreen({ path, userName }: { path: string[]; userName?: string | null }) {
+export function AdminScreen({
+  path,
+  userName,
+  userEmail,
+}: {
+  path: string[];
+  userName?: string | null;
+  userEmail?: string | null;
+}) {
   const page = path[0] ?? "overview";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -318,7 +327,7 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
   const [plan, setPlan] = useState("All plans");
   const [subscriptionFilter, setSubscriptionFilter] = useState("All");
   const [documentFilter, setDocumentFilter] = useState("All documents");
-  const name = userName || "Signed-in user";
+  const [name, setName] = useState(userName || "Signed-in user");
   const filtered = organizations.filter(
     (org) =>
       org.join(" ").toLowerCase().includes(query.toLowerCase()) &&
@@ -790,7 +799,7 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
         <Heading
           eyebrow="PLATFORM ADMINISTRATOR"
           title="My Profile"
-          description="Your details, password, notification preferences and appearance."
+          description="Manage your personal details and account password."
         />
         <div className={`${card} mb-4 flex items-center gap-3`}>
           <span className="text-button flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent)] text-[#061626]">
@@ -801,37 +810,12 @@ export function AdminScreen({ path, userName }: { path: string[]; userName?: str
             <p className="text-body-small text-[var(--accent)]">Super Admin · ECOMPEE Platform</p>
           </div>
         </div>
-        <div className="grid gap-3 lg:grid-cols-2">
-          <Panel title="Your details" subtitle="Your profile fields">
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <SettingInput title="Full name" value={name} />
-              <SettingInput title="Job title" value="—" />
-              <SettingInput title="Contact number" value="" />
-              <SettingInput title="Sign-in email" value="" />
-            </div>
-            <button className={`${button} mt-4`} disabled title="Profile service is unavailable">
-              Save changes
-            </button>
-          </Panel>
-          <Panel title="Password" subtitle="Change the password you use to sign in">
-            <div className="mt-4 space-y-4">
-              <SettingInput title="Current password" value="" type="password" />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <SettingInput title="New password" value="" type="password" />
-                <SettingInput title="Confirm new password" value="" type="password" />
-              </div>
-              <p className="text-metadata text-[var(--muted)]">
-                Password changes are not connected on this screen.
-              </p>
-            </div>
-            <Link
-              className="text-body-small mt-4 inline-block text-[var(--accent)]"
-              href="/forgot-password"
-            >
-              Forgot password
-            </Link>
-          </Panel>
-        </div>
+        <AccountProfile
+          roleLabel="Super Admin"
+          initialName={name}
+          initialEmail={userEmail}
+          onNameChange={setName}
+        />
         <Panel title="Notifications" subtitle="Notification preferences" className="mt-4">
           <Toggle title="Review updates" description="When evidence is accepted or rejected" />
           <Toggle

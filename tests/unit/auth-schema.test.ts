@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { credentialsSchema } from "@/shared/validations/auth";
+import { credentialsSchema, preAuthCredentialsSchema } from "@/shared/validations/auth";
 
 describe("credentials validation", () => {
   it("normalizes email before lookup", () => {
@@ -22,6 +22,36 @@ describe("credentials validation", () => {
     expect(
       credentialsSchema.safeParse({ email: "person@example.ie", password: "🔒".repeat(19) })
         .success,
+    ).toBe(false);
+  });
+});
+
+describe("pre-auth credentials validation", () => {
+  it("accepts a single-use challenge with one TOTP or recovery factor", () => {
+    const preAuthToken = "A".repeat(43);
+    expect(preAuthCredentialsSchema.safeParse({ preAuthToken, totpCode: "123456" }).success).toBe(
+      true,
+    );
+    expect(
+      preAuthCredentialsSchema.safeParse({ preAuthToken, recoveryCode: "ABCDE-FGHIJ-KLMNO-PQRST" })
+        .success,
+    ).toBe(true);
+  });
+
+  it("rejects direct password credentials, malformed tokens and multiple factors", () => {
+    expect(
+      preAuthCredentialsSchema.safeParse({ email: "person@example.ie", password: "password" })
+        .success,
+    ).toBe(false);
+    expect(
+      preAuthCredentialsSchema.safeParse({ preAuthToken: "short", totpCode: "123456" }).success,
+    ).toBe(false);
+    expect(
+      preAuthCredentialsSchema.safeParse({
+        preAuthToken: "A".repeat(43),
+        totpCode: "123456",
+        recoveryCode: "ABCDE-FGHIJ-KLMNO-PQRST",
+      }).success,
     ).toBe(false);
   });
 });
