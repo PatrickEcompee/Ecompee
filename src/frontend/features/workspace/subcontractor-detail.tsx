@@ -6,6 +6,7 @@ import { useWorkspaceState } from "@/frontend/features/workspace/workspace-state
 import { StatusBadge } from "@/frontend/features/workspace/data-grid";
 import { EmptyState } from "@/frontend/components/shared/empty-state";
 import type { WorkspaceSubcontractor } from "@/frontend/features/workspace/workspace-state";
+import { OwnerEvidenceList } from "@/frontend/features/workspace/documents-overview";
 import { RequestDocumentsDialog } from "@/frontend/features/workspace/request-documents-dialog";
 const panel = "rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5";
 export function SubcontractorDetail({
@@ -140,13 +141,12 @@ export function SubcontractorDetail({
           </section>
           <section className={panel}>
             <h2 className="text-card-title font-semibold">Company evidence</h2>
-            <p className="text-body-small mt-2 text-[var(--muted)]">
-              Documents submitted through a company request will appear here for review.
-            </p>
-            <EmptyState
-              className="mt-4"
-              title="No company documents received"
-              description="Request documents from the subcontractor to collect company evidence."
+            <OwnerEvidenceList
+              organizationId={organizationId}
+              basePath={basePath}
+              subcontractorId={sub.id}
+              emptyTitle="No company documents received"
+              emptyDescription="Request documents from the subcontractor to collect company evidence."
             />
           </section>
         </div>

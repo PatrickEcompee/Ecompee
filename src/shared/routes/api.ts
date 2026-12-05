@@ -22,6 +22,14 @@ export const apiRoutes = {
   admin: {
     userMfaReset: "/api/v1/admin/users/mfa-reset",
   },
+  uploadLink: (token: string) => {
+    const base = `/api/v1/upload-links/${segment(token)}`;
+    return {
+      request: () => base,
+      documents: () => `${base}/documents`,
+      completeDocument: (documentId: string) => `${base}/documents/${segment(documentId)}/complete`,
+    };
+  },
   organization: (organizationId: string) => {
     const base = `/api/v1/organizations/${segment(organizationId)}`;
     return {
@@ -45,6 +53,16 @@ export const apiRoutes = {
       invitations: () => `${base}/invitations`,
       invitation: (id: string) => `${base}/invitations/${segment(id)}`,
       teamMember: (id: string) => `${base}/team/${segment(id)}`,
+      requests: () => `${base}/requests`,
+      request: (id: string) => `${base}/requests/${segment(id)}`,
+      revokeRequest: (id: string) => `${base}/requests/${segment(id)}/revoke`,
+      reissueRequest: (id: string) => `${base}/requests/${segment(id)}/reissue`,
+      documentDownload: (id: string) => `${base}/documents/${segment(id)}/download`,
+      documents: () => `${base}/documents`,
+      reviewQueue: () => `${base}/documents?view=review`,
+      document: (id: string) => `${base}/documents/${segment(id)}`,
+      documentReview: (id: string) => `${base}/documents/${segment(id)}/review`,
+      documentPreview: (id: string) => `${base}/documents/${segment(id)}/preview`,
     };
   },
 } as const;

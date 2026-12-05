@@ -28,7 +28,7 @@ If a scenario fails, leave its checkbox empty and record the issue and retest he
 | M1 — Approved product and Figma baseline                       | **Complete**                   | Complete per project owner                       |
 | M2 — Platform, authentication, tenant roles and dashboards     | **Complete**                   | Complete per recorded checklist                  |
 | M3 — Subcontractors, staff, workers, checklists and imports    | **Complete per project owner** | Scenario-level manual evidence not recorded here |
-| M4 — Requests, uploads, reviews, expiry and training enquiries | **Not started**                | Checklist prepared; implementation pending       |
+| M4 — Requests, uploads, reviews, expiry and training enquiries | **In progress**                | ECO-5 to ECO-10 in source; manual run pending    |
 | M5 — Subscriptions, reports, operations and release            | **Not started**                | Placeholder scenarios below                      |
 
 ## M1 — Approved product and Figma baseline
@@ -137,7 +137,7 @@ If a scenario fails, leave its checkbox empty and record the issue and retest he
 
 ## M4 — Requests, uploads, reviews, expiry and training enquiries
 
-**Status: Not started.** This checklist is ready for developer planning. Resolve and record the M4 clarification gate before implementation; do not treat checklist preparation as implementation or sign-off.
+**Status: In progress.** ECO-5 to ECO-10 are implemented in source; see the [Milestone 4 implementation notes](./MILESTONE_4_CHECKLIST.md) for ticket status, local test steps and the reminder decisions awaiting confirmation. ECO-11 to ECO-14 have not started. No scenario below is ticked until it is observed in a manual run.
 
 ### M4 clarification gate — agree before implementation
 

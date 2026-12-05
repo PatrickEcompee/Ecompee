@@ -36,6 +36,8 @@ export const serverEnvSchema = z.object({
   R2_ACCESS_KEY_ID: optionalNonEmpty,
   R2_SECRET_ACCESS_KEY: optionalNonEmpty,
   R2_BUCKET_NAME: optionalNonEmpty,
+  R2_PUBLIC_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
+  R2_S3_API_ENDPOINT: z.preprocess(emptyToUndefined, z.string().url().optional()),
   R2_ENDPOINT: z.preprocess(emptyToUndefined, z.string().url().optional()),
   STRIPE_SECRET_KEY: optionalNonEmpty,
   STRIPE_WEBHOOK_SECRET: optionalNonEmpty,
@@ -47,6 +49,7 @@ export const serverEnvSchema = z.object({
   SMTP_FROM_EMAIL: optionalEmail,
   SMTP_FROM_NAME: z.string().default("ECOMPEE"),
   ALL_ACTION_SAFETY_EMAIL: optionalEmail,
+  REQUEST_LINK_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
   WORKER_ENABLED: z.enum(["true", "false"]).default("false"),
   WORKER_TIMEZONE: z.string().default("Europe/Dublin"),
 });

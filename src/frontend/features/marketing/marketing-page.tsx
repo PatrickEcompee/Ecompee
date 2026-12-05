@@ -862,7 +862,7 @@ function ContactPage() {
     </div>
   );
 }
-function MarketingLayout({ active, children }: { active: string; children: ReactNode }) {
+export function MarketingLayout({ active, children }: { active: string; children: ReactNode }) {
   return (
     <div className="marketing-site">
       <PublicHeader active={active} />

@@ -11,7 +11,7 @@ import {
 import { useWorkspaceState } from "@/frontend/features/workspace/workspace-state-provider";
 import { WorkersOverview } from "@/frontend/features/workspace/workers-overview";
 import type { WorkspaceWorker } from "@/frontend/features/workspace/workspace-state";
-import { EmptyState } from "@/frontend/components/shared/empty-state";
+import { OwnerEvidenceList } from "@/frontend/features/workspace/documents-overview";
 import { RequestDocumentsDialog } from "@/frontend/features/workspace/request-documents-dialog";
 export function WorkerDetail({
   worker,
@@ -88,13 +88,13 @@ export function WorkerDetail({
             </div>
             <section className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
               <h2 className="text-card-title font-semibold">Worker evidence</h2>
-              <p className="text-body-small mt-2 text-[var(--muted)]">
-                Worker documents submitted through a request will appear here for review.
-              </p>
-              <EmptyState
-                className="mt-3"
-                title="No worker documents received"
-                description="Request documents from this worker to collect training and competency evidence."
+              <OwnerEvidenceList
+                organizationId={organizationId}
+                basePath={basePath}
+                subcontractorId={worker.companyId}
+                workerId={worker.id}
+                emptyTitle="No worker documents received"
+                emptyDescription="Request documents from this worker to collect training and competency evidence."
               />
             </section>
             {canEdit && worker.status === "Active" && (
