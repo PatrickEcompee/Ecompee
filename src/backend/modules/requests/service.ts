@@ -6,6 +6,8 @@ import { requireSession } from "@/backend/auth/session";
 import { createActionToken, hashActionToken } from "@/backend/auth/action-token";
 import { sendTransactionalEmail } from "@/backend/integrations/email/mailer";
 import { createDocumentRequestEmailTemplate } from "@/backend/integrations/email/transactional-templates";
+import { connectDatabase } from "@/backend/database/mongoose";
+import { recordAuditEvent } from "@/backend/modules/audit/service";
 import { authorizeCurrentTenantAccess } from "@/backend/security/tenant-access";
 import { getServerEnv } from "@/config/env";
 import type { DocumentRequestRecord } from "./model";
@@ -189,6 +191,14 @@ export async function createDocumentRequest(organizationId: string, input: Docum
     updatedBy: auth.user.id,
   });
   const record = created.toObject() as StoredRequest;
+  await recordAuditEvent({
+    action: "request.created",
+    actorType: "user",
+    actorUserId: auth.user.id,
+    organizationId: access.organizationId,
+    targetType: "document_request",
+    targetId: record._id,
+  });
   const names: NameMaps = {
     subcontractors: new Map([[subcontractor._id.toString(), subcontractor.name]]),
     workers: new Map(workers.map((worker) => [worker._id.toString(), worker.name])),
@@ -244,6 +254,14 @@ export async function revokeDocumentRequest(organizationId: string, requestId: s
     auth.user.id,
   )) as StoredRequest | null;
   if (!request) return { allowed: false as const, reason: "not_found" as const };
+  await recordAuditEvent({
+    action: "request.revoked",
+    actorType: "user",
+    actorUserId: auth.user.id,
+    organizationId: access.organizationId,
+    targetType: "document_request",
+    targetId: request._id,
+  });
   return {
     allowed: true as const,
     record: serialize(request, await loadNames(access.organizationId, [request])),
@@ -264,6 +282,14 @@ export async function reissueDocumentRequestLink(organizationId: string, request
     actorId: auth.user.id,
   })) as StoredRequest | null;
   if (!request) return { allowed: false as const, reason: "not_found" as const };
+  await recordAuditEvent({
+    action: "request.link_reissued",
+    actorType: "user",
+    actorUserId: auth.user.id,
+    organizationId: access.organizationId,
+    targetType: "document_request",
+    targetId: request._id,
+  });
   const names = await loadNames(access.organizationId, [request]);
   const emailSent = await emailUploadLink(access.organizationId, request, names, link.uploadUrl);
   return {
@@ -277,6 +303,7 @@ export async function reissueDocumentRequestLink(organizationId: string, request
 export async function findOpenUploadLinkRequest(token: string) {
   const tokenHash = hashActionToken(token);
   if (!tokenHash) return { allowed: false as const, reason: "invalid" as const };
+  await connectDatabase();
   const request = (await repository.findDocumentRequestByTokenHash(
     tokenHash,
   )) as StoredRequest | null;

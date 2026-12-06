@@ -1,4 +1,5 @@
 import { ApiClientError, apiFetch, apiRequest, jsonBody } from "@/frontend/lib/api-client";
+import type { UploadRules } from "@/shared/constants/uploads";
 import { apiRoutes } from "@/shared/routes/api";
 
 export type UploadItemStatus = "outstanding" | "awaiting_review" | "accepted" | "rejected";
@@ -20,6 +21,7 @@ export type UploadLinkRequest = {
   items: UploadLinkItem[];
   expiresAt: string;
   submitted: boolean;
+  uploadRules: UploadRules;
 };
 
 export type UploadLinkState =

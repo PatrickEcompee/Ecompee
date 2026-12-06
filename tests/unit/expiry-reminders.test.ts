@@ -21,6 +21,14 @@ const { repository, sendTransactionalEmail } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/backend/modules/audit/service", () => ({ recordAuditEvent: vi.fn() }));
+vi.mock("@/backend/modules/platform-settings/rules", () => ({
+  getUploadRules: async () => ({
+    allowedTypes: ["application/pdf", "image/jpeg", "image/png"],
+    maxFileSizeMb: 10,
+  }),
+  getReminderStages: async () => [60, 30, 15, 0],
+}));
 vi.mock("@/backend/integrations/email/mailer", () => ({ sendTransactionalEmail }));
 vi.mock("@/backend/modules/reminders/repository", () => repository);
 
@@ -199,7 +207,7 @@ describe("runExpiryReminders delivery", () => {
   });
 
   it("records a failed delivery for retry without throwing", async () => {
-    sendTransactionalEmail.mockRejectedValue(new Error("SMTP email is not configured."));
+    sendTransactionalEmail.mockRejectedValue(new Error("Resend email is not configured."));
 
     const summary = await run();
 

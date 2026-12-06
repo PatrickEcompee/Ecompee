@@ -11,7 +11,7 @@ import { createActionToken, hashActionToken } from "@/backend/auth/action-token"
 
 export async function requestPasswordReset(email: string): Promise<void> {
   const env = getServerEnv();
-  if (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASSWORD || !env.SMTP_FROM_EMAIL)
+  if (!env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL)
     throw new Error("Email is not configured.");
   const base = new URL(env.APP_URL);
   if (env.NODE_ENV === "production" && base.protocol !== "https:")

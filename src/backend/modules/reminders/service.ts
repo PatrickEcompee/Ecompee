@@ -2,6 +2,7 @@ import "server-only";
 
 import { sendTransactionalEmail } from "@/backend/integrations/email/mailer";
 import { createExpiryReminderEmailTemplate } from "@/backend/integrations/email/transactional-templates";
+import { getReminderStages } from "@/backend/modules/platform-settings/rules";
 import * as repository from "./repository";
 import {
   dateInTimezone,
@@ -37,7 +38,8 @@ const slotKey = (document: {
     .join(":");
 
 async function scheduleDueReminders(today: string, now: Date) {
-  const window = reminderWindow(today);
+  const stages = await getReminderStages();
+  const window = reminderWindow(today, stages);
   const candidates = await repository.findAcceptedDocumentsExpiringBetween(window.from, window.to);
   if (!candidates.length) return 0;
   const superseded = new Set(
@@ -45,7 +47,7 @@ async function scheduleDueReminders(today: string, now: Date) {
   );
   const due = candidates.flatMap((document) => {
     if (superseded.has(slotKey(document)) || !document.expiryDate) return [];
-    const stage = dueReminderStage(daysUntil(document.expiryDate, today));
+    const stage = dueReminderStage(daysUntil(document.expiryDate, today), stages);
     return stage === null ? [] : [{ document, stage }];
   });
   if (!due.length) return 0;
@@ -155,7 +157,7 @@ export async function runExpiryReminders(input: {
       } else summary.cancelled += 1;
     } catch (error) {
       const code =
-        error instanceof Error && error.message === "SMTP email is not configured."
+        error instanceof Error && error.message === "Resend email is not configured."
           ? "smtp_not_configured"
           : "delivery_failed";
       await repository.markReminderFailed(

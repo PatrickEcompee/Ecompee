@@ -1,7 +1,8 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Building2, Send } from "lucide-react";
+import { Building2, GraduationCap, Send } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -83,7 +84,9 @@ export function WorkerDetail({
             <div className="text-body-small mt-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3">
               {worker.company}
               <small className="mt-1 block text-[var(--muted)]">
-                {state.industries.find((item) => item.value === company?.industry)?.label ?? company?.industry} · {company?.contact}
+                {state.industries.find((item) => item.value === company?.industry)?.label ??
+                  company?.industry}{" "}
+                · {company?.contact}
               </small>
             </div>
             <section className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
@@ -106,6 +109,15 @@ export function WorkerDetail({
                 <Send size={14} className="mr-2 inline" />
                 Request worker documents
               </button>
+            )}
+            {canEdit && worker.status === "Active" && (
+              <Link
+                href={`${basePath}/training?subcontractor=${worker.companyId}&worker=${worker.id}`}
+                className="text-body-small mt-2 block w-full rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3 text-center"
+              >
+                <GraduationCap size={14} className="mr-2 inline" />
+                Arrange training
+              </Link>
             )}
           </div>
         </DialogContent>

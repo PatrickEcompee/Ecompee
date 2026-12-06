@@ -23,7 +23,13 @@ import {
   type UploadLinkItem,
   type UploadLinkRequest,
 } from "@/frontend/services/upload-links";
-import { maxUploadBytes, validateUploadDeclaration } from "@/shared/constants/uploads";
+import {
+  describeUploadTypes,
+  uploadAcceptAttribute,
+  uploadTypeOptions,
+  validateUploadDeclaration,
+  type UploadRules,
+} from "@/shared/constants/uploads";
 import { cn } from "@/shared/utils/cn";
 
 type PageState =
@@ -50,11 +56,12 @@ const inactiveCopy = {
   },
 } as const;
 
-const fileErrors = {
-  unsupported_type: "Choose a PDF, JPG or PNG file.",
-  too_large: `The selected file is larger than ${maxUploadBytes / 1024 / 1024} MB.`,
-  empty: "The selected file is empty.",
-} as const;
+function fileError(result: "unsupported_type" | "too_large" | "empty", rules: UploadRules) {
+  if (result === "unsupported_type")
+    return `Choose a ${describeUploadTypes(rules.allowedTypes)} file.`;
+  if (result === "too_large") return `The selected file is larger than ${rules.maxFileSizeMb} MB.`;
+  return "The selected file is empty.";
+}
 
 const pillLabel: Record<UploadItemStatus, string> = {
   outstanding: "Required",
@@ -92,6 +99,7 @@ function canUpload(item: UploadLinkItem) {
 function RequestedItem({
   item,
   ownerName,
+  rules,
   file,
   error,
   busy,
@@ -100,6 +108,7 @@ function RequestedItem({
 }: {
   item: UploadLinkItem;
   ownerName: string;
+  rules: UploadRules;
   file: File | undefined;
   error: string | undefined;
   busy: boolean;
@@ -109,6 +118,10 @@ function RequestedItem({
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const open = canUpload(item);
+  const types =
+    rules.allowedTypes.length === uploadTypeOptions.length
+      ? "PDF or image"
+      : describeUploadTypes(rules.allowedTypes);
 
   function choose(event: ChangeEvent<HTMLInputElement>) {
     const selected = event.target.files?.[0];
@@ -131,7 +144,7 @@ function RequestedItem({
             {item.requirementName}
           </h2>
           <p className="pt-0.5 text-[10px] leading-[15px] break-words text-[#9bafbf]">
-            {item.workerName ?? ownerName} · PDF or image
+            {item.workerName ?? ownerName} · {types}
           </p>
         </div>
         <span
@@ -154,7 +167,7 @@ function RequestedItem({
             hidden
             type="file"
             aria-label={`Choose a file for ${item.requirementName}`}
-            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+            accept={uploadAcceptAttribute(rules.allowedTypes)}
             onChange={choose}
           />
           {file ? (
@@ -193,9 +206,7 @@ function RequestedItem({
               )}
             >
               <UploadCloud size={16} aria-hidden="true" className="text-accent shrink-0" />
-              {item.status === "rejected"
-                ? "Choose a replacement PDF or image"
-                : "Choose a PDF or image"}
+              {item.status === "rejected" ? `Choose a replacement ${types}` : `Choose a ${types}`}
             </button>
           )}
           {item.status === "rejected" && !error && (
@@ -264,14 +275,13 @@ export function UploadRequestPage({ token }: { token: string }) {
     return next;
   }
 
-  function choose(itemId: string, file: File) {
-    const result = validateUploadDeclaration({
-      fileName: file.name,
-      contentType: file.type,
-      size: file.size,
-    });
+  function choose(itemId: string, file: File, rules: UploadRules) {
+    const result = validateUploadDeclaration(
+      { fileName: file.name, contentType: file.type, size: file.size },
+      rules,
+    );
     if (result !== "ok") {
-      setErrors((current) => ({ ...current, [itemId]: fileErrors[result] }));
+      setErrors((current) => ({ ...current, [itemId]: fileError(result, rules) }));
       return;
     }
     setSubmitted(false);
@@ -361,10 +371,11 @@ export function UploadRequestPage({ token }: { token: string }) {
               key={item.id}
               item={item}
               ownerName={request.subcontractorName}
+              rules={request.uploadRules}
               file={files[item.id]}
               error={errors[item.id]}
               busy={progress !== null}
-              onChoose={(file) => choose(item.id, file)}
+              onChoose={(file) => choose(item.id, file, request.uploadRules)}
               onClear={() => setFiles((current) => without(current, item.id))}
             />
           ))}

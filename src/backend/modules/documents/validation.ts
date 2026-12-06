@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { maxUploadBytes } from "@/shared/constants/uploads";
+import { uploadSizeCeilingBytes } from "@/shared/constants/uploads";
 import { businessToday } from "@/shared/utils/dates";
 
 export const beginUploadInputSchema = z.object({
@@ -11,7 +11,7 @@ export const beginUploadInputSchema = z.object({
     .max(200)
     .refine((name) => !/[\\/\u0000-\u001f]/.test(name)),
   contentType: z.string().trim().max(100),
-  size: z.number().int().min(1).max(maxUploadBytes),
+  size: z.number().int().min(1).max(uploadSizeCeilingBytes),
 });
 
 const isoDate = z

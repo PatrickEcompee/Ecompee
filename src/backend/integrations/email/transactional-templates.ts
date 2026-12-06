@@ -217,3 +217,48 @@ export function createExpiryReminderEmailTemplate(input: {
   );
   return { text, html };
 }
+
+export function createTrainingEnquiryEmailTemplate(input: {
+  organizationName: string;
+  course: string;
+  company: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  location: string;
+  traineeCount: number;
+  subject: string;
+}): EmailTemplateContent {
+  const rows: [string, string][] = [
+    ["Course", input.course],
+    ["Company", input.company],
+    ["Trainees", String(input.traineeCount)],
+    ["Location", input.location],
+    ["Contact name", input.contactName],
+    ["Email", input.email],
+    ["Phone", input.phone || "Not provided"],
+    ["Training for", input.subject],
+    ["Sent from workspace", input.organizationName],
+  ];
+  const text = [
+    `New training enquiry from ${input.organizationName} via ECOMPEE.`,
+    rows.map(([label, value]) => `${label}: ${value}`).join("\n"),
+    "The contact consented to ECOMPEE and All Action Safety using these details to respond to this enquiry. This is an enquiry, not a booking. Please reply to the contact directly.",
+  ].join("\n\n");
+  const html = emailShell(
+    `New training enquiry: ${input.course} for ${input.company}`,
+    `${heading("New training enquiry")}
+      ${paragraph(`<strong>${escapeHtml(input.organizationName)}</strong> sent a training enquiry through ECOMPEE.`)}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 4px;border:1px solid ${colors.border};border-radius:8px;border-collapse:separate;border-spacing:0;background-color:#F6F9FA;">
+        ${rows
+          .map(
+            ([label, value], index) =>
+              `<tr><td style="padding:10px 14px;${index ? `border-top:1px solid ${colors.border};` : ""}color:${colors.muted};font-size:12px;font-weight:700;letter-spacing:1px;">${escapeHtml(label.toUpperCase())}</td><td style="padding:10px 14px;${index ? `border-top:1px solid ${colors.border};` : ""}color:${colors.navy};font-size:14px;">${escapeHtml(value)}</td></tr>`,
+          )
+          .join("")}
+      </table>
+      ${paragraph("The contact consented to ECOMPEE and All Action Safety using these details to respond to this enquiry. This is an enquiry, not a booking.", `color:${colors.muted};`)}
+      ${paragraph("Please reply to the contact directly.", `margin-bottom:0;color:${colors.muted};`)}`,
+  );
+  return { text, html };
+}

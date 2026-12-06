@@ -4,16 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  CircleAlert,
-  ClipboardList,
-  FileClock,
-  FileText,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight, FileText } from "lucide-react";
 import { Button } from "@/frontend/components/ui/button";
-import { Card } from "@/frontend/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +27,9 @@ import { ReportsOverview } from "@/frontend/features/workspace/reports-overview"
 import { WorkspaceSettings } from "@/frontend/features/workspace/workspace-settings";
 import { WorkspaceBilling } from "@/frontend/features/workspace/workspace-billing";
 import { DocumentDetail } from "@/frontend/features/workspace/document-detail";
+import { ExpiryCalendar } from "@/frontend/features/workspace/expiry-calendar";
+import { NotificationsOverview } from "@/frontend/features/workspace/notifications-overview";
+import { TrainingEnquiry } from "@/frontend/features/workspace/training-enquiry";
 import { SubcontractorDetail } from "@/frontend/features/workspace/subcontractor-detail";
 import { WorkerDetail } from "@/frontend/features/workspace/worker-detail";
 import { WorkspaceProfile } from "@/frontend/features/workspace/workspace-profile";
@@ -69,52 +64,6 @@ type Props = {
 };
 
 const workerRoles = ["Operative", "Supervisor", "Technician"];
-
-function PageHeading({
-  title,
-  subtitle,
-  action,
-}: {
-  title: string;
-  subtitle: string;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="workspace-page-heading">
-      <div>
-        <p className="eyebrow">{title === "Overview" ? "Welcome" : "Workspace"}</p>
-        <h1>{title}</h1>
-        <p>{subtitle}</p>
-      </div>
-      {action}
-    </div>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  detail,
-  icon: Icon,
-  tone = "green",
-}: {
-  label: string;
-  value: string | number;
-  detail: string;
-  icon: typeof FileText;
-  tone?: string;
-}) {
-  return (
-    <Card className="metric-card">
-      <span className={`metric-icon ${tone}`}>
-        <Icon size={17} />
-      </span>
-      <span className="metric-label">{label}</span>
-      <strong>{value}</strong>
-      <small>{detail}</small>
-    </Card>
-  );
-}
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -279,10 +228,10 @@ export function WorkspaceScreen({
   if (page === "overview" && role === "contractor") {
     content = (
       <CompanyOverview
+        organizationId={organizationId}
         basePath={rolePath}
         workspaceName={workspaceName}
         userName={userName}
-        recordsStatus={recordsStatus}
         onAdd={() => {
           setDialog("subcontractor");
         }}
@@ -290,42 +239,12 @@ export function WorkspaceScreen({
     );
   } else if (page === "overview" && role === "reviewer") {
     content = (
-      <>
-        <PageHeading
-          title="Reviewer dashboard"
-          subtitle="Review submitted evidence and follow upcoming document expiries."
-        />
-        <div className="metric-grid">
-          <Metric
-            label="Awaiting review"
-            value="—"
-            detail="Review data unavailable"
-            icon={ClipboardList}
-          />
-          <Metric
-            label="Expiring / expired"
-            value="—"
-            detail="Expiry data unavailable"
-            icon={FileClock}
-          />
-          <Metric
-            label="Accepted"
-            value="—"
-            detail="Document data unavailable"
-            icon={ShieldCheck}
-          />
-          <Metric
-            label="Replacement requested"
-            value="—"
-            detail="Document data unavailable"
-            icon={CircleAlert}
-          />
-        </div>
-        <EmptyState
-          title="Review data unavailable"
-          description="Document review and expiry records will appear here when their API workflows are connected."
-        />
-      </>
+      <CompanyOverview
+        organizationId={organizationId}
+        basePath={rolePath}
+        workspaceName={workspaceName}
+        userName={userName}
+      />
     );
   } else if (page === "subcontractors") {
     content = (
@@ -435,7 +354,7 @@ export function WorkspaceScreen({
       />
     );
   } else if (page === "documents/expiry") {
-    content = <WorkspaceUnavailable title="Document expiry" />;
+    content = <ExpiryCalendar organizationId={organizationId} basePath={rolePath} />;
   } else if (page.startsWith("documents/") && page.split("/").length === 2) {
     content = (
       <DocumentDetail
@@ -489,7 +408,9 @@ export function WorkspaceScreen({
       />
     );
   } else if (page === "reports") {
-    content = <ReportsOverview />;
+    content = <ReportsOverview organizationId={organizationId} basePath={rolePath} />;
+  } else if (page === "training" && role === "contractor" && organizationId) {
+    content = <TrainingEnquiry organizationId={organizationId} basePath={rolePath} />;
   } else if (page === "training") {
     content = <WorkspaceUnavailable title="Training enquiries" />;
   } else if (page === "team" && role === "contractor" && organizationId) {
@@ -512,9 +433,9 @@ export function WorkspaceScreen({
     );
   } else if (page === "settings") {
     content = <WorkspaceSettings workspaceName={workspaceName} />;
-  } else if (
-    ["notifications", "audit-logs", "document-status", "customers", "subscriptions"].includes(page)
-  ) {
+  } else if (page === "notifications") {
+    content = <NotificationsOverview organizationId={organizationId} basePath={rolePath} />;
+  } else if (["audit-logs", "document-status", "customers", "subscriptions"].includes(page)) {
     content = <WorkspaceUnavailable title={page.replaceAll("-", " ")} />;
   } else if (page.startsWith("request/")) {
     content = <WorkspaceUnavailable title="Document requests" />;

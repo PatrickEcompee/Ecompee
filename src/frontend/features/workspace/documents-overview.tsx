@@ -181,7 +181,7 @@ function SelectFilter({
   );
 }
 
-function SearchField({
+export function SearchField({
   label,
   value,
   onChange,
@@ -219,13 +219,15 @@ function pageWindow(page: number, pages: number) {
   return Array.from({ length: size }, (_, index) => start + index);
 }
 
-function PaginationBar({
+export function PaginationBar({
   total,
   page,
   perPage,
   onPage,
   onPerPage,
+  noun = "documents",
 }: {
+  noun?: string;
   total: number;
   page: number;
   perPage: number;
@@ -247,7 +249,7 @@ function PaginationBar({
         <span className="text-foreground/80 font-semibold">
           {first}–{last}
         </span>{" "}
-        of {total} documents
+        of {total} {noun}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <label className="text-muted flex items-center gap-1.5 text-[10px] leading-[15px]">
@@ -308,7 +310,7 @@ function PaginationBar({
   );
 }
 
-function PageHeading({
+export function PageHeading({
   eyebrow,
   title,
   description,
@@ -351,7 +353,7 @@ function LoadState({ state }: { state: "loading" | "error" | "empty" }) {
   );
 }
 
-function useIndustryLabels() {
+export function useIndustryLabels() {
   const { state } = useWorkspaceState();
   const labels = new Map(state.industries.map((item) => [item.value, item.label]));
   return {
@@ -365,7 +367,10 @@ function csvCell(value: string) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
-function exportCsv(records: EvidenceLibraryRecord[], industryLabel: (value: string) => string) {
+export function exportCsv(
+  records: EvidenceLibraryRecord[],
+  industryLabel: (value: string) => string,
+) {
   const rows = [
     ["Document", "File", "Subcontractor", "Worker", "Industry", "Status", "Submitted", "Expiry"],
     ...records.map((record) => [
@@ -394,9 +399,9 @@ function exportCsv(records: EvidenceLibraryRecord[], industryLabel: (value: stri
   URL.revokeObjectURL(url);
 }
 
-type LibraryFilter = "all" | EvidenceStatus;
+export type LibraryFilter = "all" | EvidenceStatus;
 
-const libraryFilters: { value: LibraryFilter; label: string }[] = [
+export const libraryFilters: { value: LibraryFilter; label: string }[] = [
   { value: "all", label: "All statuses" },
   { value: "missing", label: "Missing" },
   { value: "requested", label: "Requested" },
@@ -669,7 +674,7 @@ const decisionFilters: { value: DecisionFilter; label: string }[] = [
 const queueColumns =
   "grid grid-cols-[minmax(0,1.9fr)_minmax(0,1.25fr)_minmax(0,0.9fr)_minmax(0,0.8fr)_minmax(0,1fr)_14px] gap-3 px-4";
 
-function StatCard({
+export function StatCard({
   label,
   value,
   unit,

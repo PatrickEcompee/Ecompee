@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Activity,
   Building2,
@@ -15,6 +15,7 @@ import {
   Gauge,
   Menu,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
   UserRound,
   UsersRound,
@@ -26,6 +27,14 @@ import { SignOutDialog } from "@/frontend/components/shared/sign-out-dialog";
 import { AdminSettings } from "./admin-settings";
 import { AdminUsers } from "./admin-users";
 import { AccountProfile } from "@/frontend/features/account/account-profile";
+import { listAuditLog, type AuditLogRow } from "@/frontend/services/platform-settings";
+import {
+  auditActions,
+  auditCategories,
+  auditRanges,
+  auditTargetTypes,
+  type AuditRange,
+} from "@/shared/constants/audit";
 
 const navigation = [
   {
@@ -328,6 +337,27 @@ export function AdminScreen({
   const [subscriptionFilter, setSubscriptionFilter] = useState("All");
   const [documentFilter, setDocumentFilter] = useState("All documents");
   const [name, setName] = useState(userName || "Signed-in user");
+  const [auditCategory, setAuditCategory] = useState("All actions");
+  const [auditLog, setAuditLog] = useState<{
+    range: string;
+    total: number;
+    rows: AuditLogRow[];
+    failed?: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (page !== "audit-logs" || !Object.hasOwn(auditRanges, range)) return;
+    let active = true;
+    listAuditLog(range as AuditRange)
+      .then((result) => {
+        if (active) setAuditLog({ range, ...result });
+      })
+      .catch(() => {
+        if (active) setAuditLog({ range, total: 0, rows: [], failed: true });
+      });
+    return () => {
+      active = false;
+    };
+  }, [page, range]);
   const filtered = organizations.filter(
     (org) =>
       org.join(" ").toLowerCase().includes(query.toLowerCase()) &&
@@ -752,43 +782,191 @@ export function AdminScreen({
       </>
     );
   } else if (page === "audit-logs") {
+    const loaded = auditLog?.range === range ? auditLog : null;
+    const search = query.trim().toLowerCase();
+    const shown = (loaded?.rows ?? []).filter((row) => {
+      if (auditCategory !== "All actions" && row.category !== auditCategory) return false;
+      if (!search) return true;
+      return [
+        auditActions[row.action].label,
+        auditTargetTypes[row.targetType],
+        row.actorName,
+        row.organizationName ?? "Platform",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(search);
+    });
+    const metricLabel =
+      "text-[11px] leading-[13.75px] font-semibold tracking-[1.43px] text-[var(--muted)] uppercase";
+    const metricValue =
+      "font-display block text-[30px] leading-[30px] font-semibold tracking-[-0.75px] text-white";
+    const metricDetail = "pt-2 text-[11px] leading-[16.5px] text-[var(--muted)]";
+    const auditControl =
+      "h-9 w-full rounded-xl border border-white/10 bg-white/[.04] text-[11px] text-white outline-none placeholder:text-white/35 focus:border-[#70f000]";
+    const auditColumns = [
+      ["When", "w-[19.2%]"],
+      ["Actor", "w-[15.4%]"],
+      ["Action", "w-[23.1%]"],
+      ["Target", "w-[17.3%]"],
+      ["Note", "w-[25%]"],
+    ];
+    const metrics = [
+      [
+        "Recorded actions",
+        loaded ? loaded.total : "—",
+        range === "All time" ? "All time" : `Last ${range}`,
+      ],
+      ["Shown", loaded ? shown.length : "—", "Matching the filters below"],
+      [
+        "Actors",
+        loaded ? new Set(shown.map((row) => row.actorName)).size : "—",
+        "People who performed an action",
+      ],
+    ] as const;
     content = (
       <>
-        <Heading
-          title="Audit Logs"
-          description="Every authorised platform action, with the actor, target and timestamp."
-        />
+        <div className="mb-4">
+          <p className="text-[11px] leading-[16.5px] font-semibold tracking-[1.54px] text-[var(--muted)] uppercase">
+            Platform administration
+          </p>
+          <h1 className="font-display pt-2 text-[30px] leading-[37.5px] font-semibold tracking-[-0.75px] text-white">
+            Audit Logs
+          </h1>
+          <p className="max-w-[672px] pt-1.5 text-[14px] leading-[22.75px] text-[var(--muted)]">
+            Every authorised platform action, with the actor, target and timestamp. Records are
+            append-only.
+          </p>
+        </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          {[
-            ["Recorded actions", "—"],
-            ["Shown", "—"],
-            ["Actors", "—"],
-          ].map(([a, b], i) => (
-            <Metric key={a} name={a} value={b} featured={i === 0} />
+          {metrics.map(([name, value, detail], i) => (
+            <div
+              key={name}
+              className={`relative flex min-h-[132px] flex-col overflow-hidden rounded-2xl border p-4 ${i === 0 ? "border-[#70f000]/30 bg-[#70f000]/[.07]" : "border-white/[.07] bg-[var(--surface)]"}`}
+            >
+              {i === 0 && (
+                <span className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-[#70f000]/0 via-[#70f000]/70 to-[#70f000]/0" />
+              )}
+              <div className="flex items-start justify-between">
+                <span className={metricLabel}>{name}</span>
+                {i === 0 && (
+                  <span className="flex size-8 items-center justify-center rounded-xl bg-[#70f000] text-[#061626]">
+                    <ShieldCheck size={16} />
+                  </span>
+                )}
+              </div>
+              <div className={`flex flex-1 flex-col pt-4 ${i === 0 ? "" : "justify-end"}`}>
+                <strong className={metricValue}>{value}</strong>
+                <p className={metricDetail}>{detail}</p>
+              </div>
+            </div>
           ))}
         </div>
-        <Panel title="Activity" subtitle="Recorded platform actions" className="mt-4">
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Filter
-              placeholder="Search action, target, actor or note"
-              value={query}
-              onChange={setQuery}
-            />
-            <Choice values={["All actions", "Account status", "Settings"]} />
-            <div className="flex rounded-xl bg-[var(--surface-raised)] p-1">
-              {["7 days", "30 days", "90 days", "All time"].map((x) => (
+        <section className="mt-4 rounded-2xl border border-white/[.07] bg-[var(--surface)] px-5 pt-5 pb-5 shadow-[0_12px_15px_rgba(0,0,0,0.16),inset_0_1px_0_rgba(255,255,255,0.03)]">
+          <h2 className="font-display text-[15px] leading-[22.5px] font-semibold tracking-[-0.375px] text-white">
+            Activity
+          </h2>
+          <p className="mb-3 pt-0.5 text-[12px] leading-[19.5px] text-[var(--muted)]">
+            {loaded?.failed
+              ? "The audit log could not be loaded. Refresh to try again."
+              : loaded
+                ? `${shown.length} ${shown.length === 1 ? "entry" : "entries"}${loaded.total > loaded.rows.length ? ` · newest ${loaded.rows.length} of ${loaded.total} loaded` : ""}`
+                : "Loading recorded actions…"}
+          </p>
+          <div className="grid gap-2 lg:grid-cols-[1.4fr_1fr_auto]">
+            <div className="relative">
+              <Search
+                size={14}
+                className="absolute top-[11px] left-3 text-[var(--muted)]"
+                aria-hidden
+              />
+              <input
+                className={`${auditControl} pr-3.5 pl-9`}
+                placeholder="Search action, target, actor or note"
+                aria-label="Search audit log"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            <select
+              className={`${auditControl} px-4`}
+              aria-label="Filter by action"
+              value={auditCategory}
+              onChange={(e) => setAuditCategory(e.target.value)}
+            >
+              {["All actions", ...auditCategories].map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+            <div className="flex items-center gap-1 rounded-xl border border-white/[.07] bg-white/[.04] p-1">
+              {Object.keys(auditRanges).map((x) => (
                 <button
                   key={x}
+                  type="button"
                   onClick={() => setRange(x)}
-                  className={`text-filter rounded-full px-3 py-2 ${range === x ? "bg-[var(--accent)] text-[#061626]" : "text-[var(--muted)]"}`}
+                  aria-pressed={range === x}
+                  className={`h-7 rounded-2xl px-2.5 text-[10px] leading-[15px] font-semibold whitespace-nowrap ${range === x ? "bg-[#70f000] text-[#061626]" : "text-white/60 hover:text-white"}`}
                 >
                   {x}
                 </button>
               ))}
             </div>
           </div>
-          <Table columns={["When", "Actor", "Action", "Target", "Note"]} rows={[]} />
-        </Panel>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[720px] table-fixed text-left">
+              <thead>
+                <tr className="border-b border-white/[.06]">
+                  {auditColumns.map(([name, width]) => (
+                    <th
+                      key={name}
+                      className={`${width} px-1 py-2 pr-3 text-[9px] leading-[13.5px] font-semibold tracking-[1.08px] text-[var(--muted)] uppercase last:pr-1`}
+                    >
+                      {name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {shown.length === 0 ? (
+                  <tr>
+                    <td colSpan={auditColumns.length} className="py-4">
+                      <EmptyState />
+                    </td>
+                  </tr>
+                ) : (
+                  shown.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="border-b border-white/[.04] align-top last:border-0"
+                    >
+                      <td className="py-3 pr-3 text-[10px] leading-[15px] text-[var(--muted)]">
+                        {new Date(row.occurredAt).toLocaleString("en-GB", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </td>
+                      <td className="truncate py-3 pr-3 text-[10px] leading-[15px] text-white/70">
+                        {row.actorName}
+                      </td>
+                      <td className="truncate py-3 pr-3 text-[11px] leading-[16.5px] text-white">
+                        {auditActions[row.action].label}
+                      </td>
+                      <td className="truncate py-3 pr-3 text-[10px] leading-[15px] text-[#70f000]">
+                        {row.organizationName ?? "Platform"}
+                      </td>
+                      <td className="py-3 text-[10px] leading-[15px] text-[var(--muted)]">
+                        {auditTargetTypes[row.targetType]}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </>
     );
   } else if (page === "settings") {

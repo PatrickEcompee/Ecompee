@@ -42,7 +42,10 @@ export function SubcontractorDetail({
       <div className="workspace-page-heading">
         <div>
           <p className="eyebrow">
-            {(state.industries.find((item) => item.value === sub.industry)?.label ?? sub.industry).toUpperCase()} · {workers.length} LINKED WORKERS
+            {(
+              state.industries.find((item) => item.value === sub.industry)?.label ?? sub.industry
+            ).toUpperCase()}{" "}
+            · {workers.length} LINKED WORKERS
           </p>
           <h1>{sub.name}</h1>
           <p>{sub.address || `${sub.contact} · ${sub.email}`}</p>
@@ -78,15 +81,15 @@ export function SubcontractorDetail({
               </button>
             </>
           )}
-          <button
-            type="button"
-            disabled
-            title="Training enquiry workflow is unavailable"
-            className="text-body-small rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3 opacity-50"
-          >
-            <GraduationCap size={14} className="mr-2 inline" />
-            Arrange training
-          </button>
+          {canManage && (
+            <Link
+              href={`${basePath}/training?subcontractor=${sub.id}`}
+              className="text-body-small rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3"
+            >
+              <GraduationCap size={14} className="mr-2 inline" />
+              Arrange training
+            </Link>
+          )}
         </div>
       </div>
       <div className="grid items-start gap-3 lg:grid-cols-[3fr_2fr]">
@@ -132,7 +135,9 @@ export function SubcontractorDetail({
                 >
                   {w.name}
                   <small className="text-metadata mt-1 block text-[var(--muted)]">
-                    {state.industries.find((item) => item.value === w.industry)?.label ?? w.industry} · {w.role}
+                    {state.industries.find((item) => item.value === w.industry)?.label ??
+                      w.industry}{" "}
+                    · {w.role}
                   </small>
                 </Link>
               ))}

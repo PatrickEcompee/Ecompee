@@ -1,6 +1,7 @@
 import "server-only";
 
 import { RequirementTemplate } from "@/backend/modules/compliance/model";
+import { ExpiryReminder } from "@/backend/modules/reminders/model";
 import { OrganizationMembership } from "@/backend/modules/organizations/models/membership";
 import { DocumentRequest } from "@/backend/modules/requests/model";
 import { Subcontractor } from "@/backend/modules/subcontractors/model";
@@ -191,3 +192,80 @@ export const countActiveReviewers = (organizationId: string) =>
     status: "active",
     role: { $in: ["contractor_admin", "contractor_reviewer"] },
   }).exec();
+
+export const findAcceptedDocuments = (organizationId: string) =>
+  EvidenceDocument.find({ organizationId, status: "accepted" })
+    .select(
+      "_id subcontractorId workerId requirementId requirementName expiryDate noExpiry uploadedAt",
+    )
+    .sort({ uploadedAt: -1 })
+    .limit(5000)
+    .lean()
+    .exec();
+
+export const findDocumentReminders = (organizationId: string, documentIds: string[]) =>
+  ExpiryReminder.find({
+    organizationId,
+    documentId: { $in: documentIds },
+    status: { $ne: "cancelled" },
+  })
+    .select("documentId expiryDate stage status sentAt")
+    .lean()
+    .exec();
+
+export const findDecisionsSince = (organizationId: string, since: Date) =>
+  EvidenceDocument.find({
+    organizationId,
+    reviewHistory: {
+      $elemMatch: { action: { $in: ["accepted", "rejected"] }, at: { $gte: since } },
+    },
+  })
+    .select(
+      "_id requirementName subcontractorId workerId reviewHistory.action reviewHistory.at reviewHistory.actorId reviewHistory.reason",
+    )
+    .limit(500)
+    .lean()
+    .exec();
+
+export const findRequestsSince = (organizationId: string, since: Date) =>
+  DocumentRequest.find({ organizationId, createdAt: { $gte: since } })
+    .select("subcontractorId items.requirementName createdAt")
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .lean()
+    .exec();
+
+export const findRemindersSentSince = (organizationId: string, since: Date) =>
+  ExpiryReminder.find({ organizationId, status: "sent", sentAt: { $gte: since } })
+    .select("documentId stage sentAt")
+    .sort({ sentAt: -1 })
+    .limit(50)
+    .lean()
+    .exec();
+
+export const findRequestEventsSince = (organizationId: string, since: Date, now: Date) =>
+  DocumentRequest.find({
+    organizationId,
+    $or: [
+      { viewedAt: { $gte: since } },
+      { submittedAt: { $gte: since } },
+      { status: { $in: ["sent", "viewed"] }, expiresAt: { $gte: since, $lte: now } },
+    ],
+  })
+    .select("_id subcontractorId items.requirementName status viewedAt submittedAt expiresAt")
+    .limit(200)
+    .lean()
+    .exec();
+
+export const findUserRemindersSince = (organizationId: string, userId: string, since: Date) =>
+  ExpiryReminder.find({
+    organizationId,
+    recipientUserId: userId,
+    status: "sent",
+    sentAt: { $gte: since },
+  })
+    .select("documentId stage expiryDate sentAt")
+    .sort({ sentAt: -1 })
+    .limit(100)
+    .lean()
+    .exec();

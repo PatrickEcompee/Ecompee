@@ -21,6 +21,10 @@ export const apiRoutes = {
   },
   admin: {
     userMfaReset: "/api/v1/admin/users/mfa-reset",
+    settings: "/api/v1/admin/settings",
+    uploadSettings: "/api/v1/admin/settings/uploads",
+    reminderSettings: "/api/v1/admin/settings/reminders",
+    auditLogs: (range: string) => withQuery("/api/v1/admin/audit-logs", { range }),
   },
   uploadLink: (token: string) => {
     const base = `/api/v1/upload-links/${segment(token)}`;
@@ -60,6 +64,10 @@ export const apiRoutes = {
       documentDownload: (id: string) => `${base}/documents/${segment(id)}/download`,
       documents: () => `${base}/documents`,
       reviewQueue: () => `${base}/documents?view=review`,
+      expiryCalendar: () => `${base}/documents?view=expiry`,
+      dashboard: () => `${base}/documents?view=dashboard`,
+      notifications: () => `${base}/notifications`,
+      trainingEnquiries: () => `${base}/training-enquiries`,
       document: (id: string) => `${base}/documents/${segment(id)}`,
       documentReview: (id: string) => `${base}/documents/${segment(id)}/review`,
       documentPreview: (id: string) => `${base}/documents/${segment(id)}/preview`,

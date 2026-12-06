@@ -59,13 +59,7 @@ function sessionDigest(token: string): string {
 }
 function requireEmailConfiguration() {
   const env = getServerEnv();
-  if (
-    !env.AUTH_SECRET ||
-    !env.SMTP_HOST ||
-    !env.SMTP_USER ||
-    !env.SMTP_PASSWORD ||
-    !env.SMTP_FROM_EMAIL
-  ) {
+  if (!env.AUTH_SECRET || !env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL) {
     throw new VerificationEmailError();
   }
 }

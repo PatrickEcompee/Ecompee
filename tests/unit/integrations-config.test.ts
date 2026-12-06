@@ -15,10 +15,8 @@ describe("optional integrations without credentials", () => {
       "R2_SECRET_ACCESS_KEY",
       "R2_BUCKET_NAME",
       "STRIPE_SECRET_KEY",
-      "SMTP_HOST",
-      "SMTP_USER",
-      "SMTP_PASSWORD",
-      "SMTP_FROM_EMAIL",
+      "RESEND_API_KEY",
+      "RESEND_FROM_EMAIL",
     ]) {
       vi.stubEnv(name, undefined);
     }
@@ -34,6 +32,6 @@ describe("optional integrations without credentials", () => {
     ).rejects.toThrow("Private document storage is not configured.");
     await expect(
       sendTransactionalEmail({ to: "person@example.com", subject: "Test", text: "No email sent." }),
-    ).rejects.toThrow("SMTP email is not configured.");
+    ).rejects.toThrow("Resend email is not configured.");
   });
 });

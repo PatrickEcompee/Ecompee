@@ -16,25 +16,21 @@ describe("environment validation", () => {
       R2_BUCKET_NAME: "",
       R2_ENDPOINT: "",
       STRIPE_SECRET_KEY: "",
-      SMTP_HOST: "",
-      SMTP_USER: "",
-      SMTP_PASSWORD: "",
-      SMTP_FROM_EMAIL: "",
+      RESEND_API_KEY: "",
+      RESEND_FROM_EMAIL: "",
       ALL_ACTION_SAFETY_EMAIL: "",
       INTERNAL_HEALTH_TOKEN: "",
     });
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data.MONGODB_URI).toBeUndefined();
-      expect(result.data.SMTP_PORT).toBe(587);
+      expect(result.data.RESEND_FROM_NAME).toBe("ECOMPEE");
       expect(result.data.WORKER_ENABLED).toBe("false");
     }
   });
 
-  it("rejects malformed email and out-of-range SMTP settings", () => {
-    expect(parseServerEnv({ SMTP_FROM_EMAIL: "not-an-email", SMTP_PORT: "70000" }).success).toBe(
-      false,
-    );
+  it("rejects a malformed sender email", () => {
+    expect(parseServerEnv({ RESEND_FROM_EMAIL: "not-an-email" }).success).toBe(false);
   });
 
   it("keeps public settings limited to NEXT_PUBLIC values", () => {

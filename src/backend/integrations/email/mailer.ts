@@ -10,20 +10,20 @@ export async function sendTransactionalEmail(message: {
   html?: string;
 }): Promise<void> {
   const env = getServerEnv();
-  if (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASSWORD || !env.SMTP_FROM_EMAIL) {
-    throw new Error("SMTP email is not configured.");
+  if (!env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL) {
+    throw new Error("Resend email is not configured.");
   }
 
   const transporter = nodemailer.createTransport({
-    host: env.SMTP_HOST,
-    port: env.SMTP_PORT,
-    secure: env.SMTP_SECURE === "true",
-    auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
+    host: "smtp.resend.com",
+    port: 465,
+    secure: true,
+    auth: { user: "resend", pass: env.RESEND_API_KEY },
   });
 
   try {
     await transporter.sendMail({
-      from: { name: env.SMTP_FROM_NAME, address: env.SMTP_FROM_EMAIL },
+      from: { name: env.RESEND_FROM_NAME, address: env.RESEND_FROM_EMAIL },
       to: message.to,
       subject: message.subject,
       text: message.text,

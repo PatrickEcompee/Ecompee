@@ -27,6 +27,14 @@ const { storage, requests, authorizeCurrentTenantAccess, repository } = vi.hoist
   },
 }));
 
+vi.mock("@/backend/modules/audit/service", () => ({ recordAuditEvent: vi.fn() }));
+vi.mock("@/backend/modules/platform-settings/rules", () => ({
+  getUploadRules: async () => ({
+    allowedTypes: ["application/pdf", "image/jpeg", "image/png"],
+    maxFileSizeMb: 10,
+  }),
+  getReminderStages: async () => [60, 30, 15, 0],
+}));
 vi.mock("@/backend/integrations/storage/r2", () => storage);
 vi.mock("@/backend/modules/requests/service", () => requests);
 vi.mock("@/backend/security/tenant-access", () => ({ authorizeCurrentTenantAccess }));

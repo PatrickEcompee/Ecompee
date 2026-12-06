@@ -104,6 +104,85 @@ export async function listReviewQueue(organizationId: string) {
   );
 }
 
+export type ReminderSlotState = "sent" | "failed" | "scheduled" | "not_sent";
+
+export type ExpiryCalendarItem = {
+  documentId: string;
+  requirementName: string;
+  subcontractorName: string;
+  ownerName: string;
+  expiryDate: string;
+  status: EvidenceStatus;
+  reminders: { stage: number; date: string; state: ReminderSlotState }[];
+};
+
+export type ExpiryHistoryEntry = {
+  kind: "reminder" | "expired";
+  stage: number | null;
+  requirementName: string;
+  subcontractorName: string;
+  at: string;
+};
+
+export type ExpiryCalendar = {
+  today: string;
+  stats: { dueSoon: number; overdue: number; upcoming: number; noExpiry: number };
+  items: ExpiryCalendarItem[];
+  history: ExpiryHistoryEntry[];
+};
+
+export async function getExpiryCalendar(organizationId: string) {
+  return apiRequest<ExpiryCalendar>(apiRoutes.organization(organizationId).expiryCalendar());
+}
+
+export type DashboardActivityKind =
+  "request" | "upload" | "accepted" | "rejected" | "reminder" | "expired";
+export type AttentionKind = "expired" | "expiring" | "awaiting_review" | "missing";
+
+export type WorkspaceDashboard = {
+  today: string;
+  stats: {
+    subcontractors: number;
+    workers: number;
+    outstanding: number;
+    awaitingReview: number;
+    expiringSoon: number;
+  };
+  flow: {
+    required: number;
+    requested: number;
+    received: number;
+    awaitingReview: number;
+    accepted: number;
+    rejected: number;
+  };
+  statusCounts: Record<EvidenceStatus, number>;
+  trades: { industry: string; count: number }[];
+  days: { date: string; uploads: number; decisions: number }[];
+  activity: {
+    kind: DashboardActivityKind;
+    subject: string;
+    actorName: string | null;
+    stage: number | null;
+    subcontractorName: string;
+    at: string;
+  }[];
+  attention: {
+    kind: AttentionKind;
+    requirementName: string;
+    subcontractorId: string;
+    subcontractorName: string;
+    workerId: string | null;
+    workerName: string | null;
+    documentId: string | null;
+    days: number | null;
+  }[];
+};
+
+export async function getWorkspaceDashboard(organizationId: string) {
+  return apiRequest<WorkspaceDashboard>(apiRoutes.organization(organizationId).dashboard());
+}
+
 export async function getEvidenceDocument(organizationId: string, documentId: string) {
   return apiRequest<{
     document: EvidenceDocumentDetail;
@@ -140,4 +219,37 @@ export function documentPreviewUrl(organizationId: string, documentId: string) {
 
 export function documentDownloadUrl(organizationId: string, documentId: string) {
   return apiRoutes.organization(organizationId).documentDownload(documentId);
+}
+
+export type NotificationKind =
+  | "upload"
+  | "accepted"
+  | "rejected"
+  | "request_opened"
+  | "request_submitted"
+  | "request_expired"
+  | "reminder"
+  | "expired";
+
+export type WorkspaceNotification = {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  detail: string;
+  subcontractorName: string;
+  at: string;
+  needsAction: boolean;
+  target:
+    | { type: "document"; documentId: string }
+    | { type: "owner"; subcontractorId: string; workerId: string | null }
+    | { type: "requests" };
+};
+
+export type WorkspaceNotifications = {
+  canManage: boolean;
+  notifications: WorkspaceNotification[];
+};
+
+export async function listWorkspaceNotifications(organizationId: string) {
+  return apiRequest<WorkspaceNotifications>(apiRoutes.organization(organizationId).notifications());
 }

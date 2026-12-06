@@ -1,5 +1,7 @@
-export const reminderStages = [60, 30, 15, 0] as const;
-export type ReminderStage = (typeof reminderStages)[number];
+import { reminderStageOptions, type ReminderStage } from "@/shared/constants/reminders";
+
+export const reminderStages = reminderStageOptions;
+export type { ReminderStage };
 
 export const reminderPolicy = {
   recipientRoles: ["contractor_admin"] as const,
@@ -28,15 +30,19 @@ export function daysUntil(expiryDate: string, today: string): number {
   return dayNumber(expiryDate) - dayNumber(today);
 }
 
-export function dueReminderStage(daysLeft: number): ReminderStage | null {
-  if (daysLeft < 0) return daysLeft >= -reminderPolicy.expiredCatchUpDays ? 0 : null;
-  const due = reminderStages.filter((stage) => daysLeft <= stage);
+export function dueReminderStage(
+  daysLeft: number,
+  stages: readonly ReminderStage[] = reminderStages,
+): ReminderStage | null {
+  if (daysLeft < 0)
+    return stages.includes(0) && daysLeft >= -reminderPolicy.expiredCatchUpDays ? 0 : null;
+  const due = reminderStages.filter((stage) => stages.includes(stage) && daysLeft <= stage);
   return due.length ? due[due.length - 1] : null;
 }
 
-export function reminderWindow(today: string) {
+export function reminderWindow(today: string, stages: readonly ReminderStage[] = reminderStages) {
   return {
     from: addDays(today, -reminderPolicy.expiredCatchUpDays),
-    to: addDays(today, reminderStages[0]),
+    to: addDays(today, Math.max(0, ...stages)),
   };
 }

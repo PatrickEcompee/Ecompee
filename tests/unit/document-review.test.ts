@@ -18,6 +18,14 @@ const { authorizeCurrentTenantAccess, requireSession, repository, storage } = vi
   },
 }));
 
+vi.mock("@/backend/modules/audit/service", () => ({ recordAuditEvent: vi.fn() }));
+vi.mock("@/backend/modules/platform-settings/rules", () => ({
+  getUploadRules: async () => ({
+    allowedTypes: ["application/pdf", "image/jpeg", "image/png"],
+    maxFileSizeMb: 10,
+  }),
+  getReminderStages: async () => [60, 30, 15, 0],
+}));
 vi.mock("@/backend/integrations/storage/r2", () => storage);
 vi.mock("@/backend/modules/requests/service", () => ({}));
 vi.mock("@/backend/auth/session", () => ({ requireSession }));
@@ -36,6 +44,7 @@ import {
   documentMetadataInputSchema,
   reviewDecisionInputSchema,
 } from "@/backend/modules/documents/validation";
+import { recordAuditEvent } from "@/backend/modules/audit/service";
 
 const organizationId = new Types.ObjectId().toString();
 const otherOrganizationId = new Types.ObjectId().toString();
@@ -117,6 +126,15 @@ describe("reviewEvidenceDocument", () => {
     expect(values.reviewedAt).toBeInstanceOf(Date);
     expect(event).toMatchObject({ action: "accepted", expiryDate: "2029-11-17" });
     expect(event.actorId.toString()).toBe(reviewerId);
+    expect(vi.mocked(recordAuditEvent)).toHaveBeenCalledWith({
+      action: "document.accepted",
+      actorType: "user",
+      actorUserId: reviewerId,
+      organizationId,
+      targetType: "document",
+      targetId: documentId,
+      occurredAt: values.reviewedAt,
+    });
   });
 
   it("records a rejection reason without setting an expiry", async () => {
@@ -128,6 +146,9 @@ describe("reviewEvidenceDocument", () => {
     expect(values).toMatchObject({ status: "rejected", rejectionReason: "The card has expired." });
     expect(values).not.toHaveProperty("expiryDate");
     expect(event).toMatchObject({ action: "rejected", reason: "The card has expired." });
+    const audit = vi.mocked(recordAuditEvent).mock.calls[0][0];
+    expect(audit.action).toBe("document.rejected");
+    expect(JSON.stringify(audit)).not.toContain("The card has expired.");
   });
 
   it("does not overwrite an earlier decision", async () => {
@@ -137,6 +158,7 @@ describe("reviewEvidenceDocument", () => {
     const result = await reviewEvidenceDocument(organizationId, documentId, reject);
 
     expect(result).toEqual({ allowed: false, reason: "already_decided" });
+    expect(recordAuditEvent).not.toHaveBeenCalled();
   });
 
   it("denies users without review permission", async () => {

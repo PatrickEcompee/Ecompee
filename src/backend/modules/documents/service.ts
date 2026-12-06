@@ -17,10 +17,14 @@ import {
   recordRequestSubmission,
   resolveUploadLink,
 } from "@/backend/modules/requests/service";
+import { recordAuditEvent } from "@/backend/modules/audit/service";
+import { getReminderStages, getUploadRules } from "@/backend/modules/platform-settings/rules";
+import { addDays, daysUntil } from "@/backend/modules/reminders/schedule";
 import { authorizeCurrentTenantAccess } from "@/backend/security/tenant-access";
+import { hasPermission } from "@/shared/constants/permissions";
 import {
   matchesFileSignature,
-  maxUploadBytes,
+  megabyte,
   validateUploadDeclaration,
   type AllowedUploadType,
 } from "@/shared/constants/uploads";
@@ -49,7 +53,10 @@ export type UploadItemStatus = "outstanding" | "awaiting_review" | "accepted" | 
 export async function getUploadLinkRequest(token: string) {
   const link = await resolveUploadLink(token);
   if (!link.allowed) return link;
-  const documents = await repository.findRequestItemDocuments(link.organizationId, link.request.id);
+  const [documents, uploadRules] = await Promise.all([
+    repository.findRequestItemDocuments(link.organizationId, link.request.id),
+    getUploadRules(),
+  ]);
   const latest = new Map<
     string,
     { status: string; fileName: string; uploadedAt?: Date | null; rejectionReason?: string | null }
@@ -62,6 +69,7 @@ export async function getUploadLinkRequest(token: string) {
     allowed: true as const,
     request: {
       ...link.request,
+      uploadRules,
       items: link.request.items.map((item) => {
         const document = latest.get(item.id);
         return {
@@ -86,7 +94,7 @@ export async function beginEvidenceUpload(token: string, input: BeginUploadInput
   );
   if (!item) return { allowed: false as const, reason: "requirement_not_requested" as const };
 
-  const declaration = validateUploadDeclaration(input);
+  const declaration = validateUploadDeclaration(input, await getUploadRules());
   if (declaration !== "ok") return { allowed: false as const, reason: declaration };
 
   const organizationId = request.organizationId.toString();
@@ -137,10 +145,12 @@ export async function completeEvidenceUpload(token: string, documentId: string) 
   const stored = await getPrivateDocumentDetails(organizationId, documentId);
   if (!stored) return { allowed: false as const, reason: "upload_missing" as const };
 
+  const rules = await getUploadRules();
   const valid =
     stored.size === document.size &&
-    stored.size <= maxUploadBytes &&
+    stored.size <= rules.maxFileSizeMb * megabyte &&
     stored.contentType === document.contentType &&
+    rules.allowedTypes.includes(document.contentType as AllowedUploadType) &&
     matchesFileSignature(
       document.contentType as AllowedUploadType,
       await readPrivateDocumentPrefix(organizationId, documentId, signatureBytes),
@@ -153,6 +163,13 @@ export async function completeEvidenceUpload(token: string, documentId: string) 
 
   const uploaded = await repository.markDocumentUploaded(organizationId, documentId);
   if (!uploaded) return { allowed: false as const, reason: "not_found" as const };
+  await recordAuditEvent({
+    action: "document.uploaded",
+    actorType: "upload_link",
+    organizationId,
+    targetType: "document",
+    targetId: documentId,
+  });
 
   const submitted = new Set(
     (await repository.findSubmittedItemIds(organizationId, requestId)).map(String),
@@ -208,7 +225,10 @@ export function resolveEvidenceStatus(
 
 type ReviewableDocument = Awaited<ReturnType<typeof repository.findReviewableDocuments>>[number];
 
-async function loadNames(organizationId: string, documents: ReviewableDocument[]) {
+async function loadNames(
+  organizationId: string,
+  documents: { subcontractorId: Types.ObjectId; workerId?: Types.ObjectId | null }[],
+) {
   const [subcontractors, workers] = await repository.findOwnerNames(
     organizationId,
     [...new Set(documents.map((item) => item.subcontractorId.toString()))],
@@ -223,17 +243,21 @@ async function loadNames(organizationId: string, documents: ReviewableDocument[]
 export async function listEvidenceLibrary(organizationId: string) {
   const access = await authorizeCurrentTenantAccess(organizationId, "documents:read");
   if (!access.allowed) return access;
+  const { records } = await loadEvidenceRows(access.organizationId);
+  return { allowed: true as const, records };
+}
+
+async function loadEvidenceRows(organizationId: string, now = new Date()) {
   const [documents, [subcontractors, workers], templates, requests] = await Promise.all([
-    repository.findReviewableDocuments(access.organizationId),
-    repository.findActiveOwners(access.organizationId),
-    repository.findOrganizationTemplates(access.organizationId),
-    repository.findOpenRequests(access.organizationId),
+    repository.findReviewableDocuments(organizationId),
+    repository.findActiveOwners(organizationId),
+    repository.findOrganizationTemplates(organizationId),
+    repository.findOpenRequests(organizationId),
   ]);
-  const names = await loadNames(access.organizationId, documents);
+  const names = await loadNames(organizationId, documents);
   for (const item of subcontractors) names.subcontractors.set(item._id.toString(), item);
   for (const item of workers) names.workers.set(item._id.toString(), item);
 
-  const now = new Date();
   const rows = new Map<string, ReturnType<typeof libraryRow>>();
   function libraryRow(values: {
     subcontractorId: string;
@@ -348,7 +372,123 @@ export async function listEvidenceLibrary(organizationId: string) {
     );
   }
 
-  return { allowed: true as const, records: [...rows.values()] };
+  return { records: [...rows.values()], subcontractors, workers, documents };
+}
+
+export type ReminderSlotState = "sent" | "failed" | "scheduled" | "not_sent";
+
+const dueSoonDays = 30;
+const historyLimit = 10;
+
+export async function listExpiryCalendar(organizationId: string, now = new Date()) {
+  const access = await authorizeCurrentTenantAccess(organizationId, "documents:read");
+  if (!access.allowed) return access;
+  const accepted = await repository.findAcceptedDocuments(access.organizationId);
+  const seen = new Set<string>();
+  const current = accepted.filter((document) => {
+    const key = slotKey(document.subcontractorId, document.workerId, document.requirementId);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const dated = current
+    .filter((document) => !document.noExpiry && document.expiryDate)
+    .sort((a, b) => a.expiryDate!.localeCompare(b.expiryDate!));
+  const [names, reminders, reminderStages] = await Promise.all([
+    loadNames(access.organizationId, dated),
+    repository.findDocumentReminders(
+      access.organizationId,
+      dated.map((document) => document._id.toString()),
+    ),
+    getReminderStages(),
+  ]);
+
+  const today = dublinDate(now);
+  const dueLimit = addDays(today, dueSoonDays);
+  const items = dated.map((document) => {
+    const expiryDate = document.expiryDate!;
+    const records = reminders.filter(
+      (item) =>
+        item.documentId.toString() === document._id.toString() && item.expiryDate === expiryDate,
+    );
+    const subcontractorName =
+      names.subcontractors.get(document.subcontractorId.toString())?.name ??
+      "Unknown subcontractor";
+    const workerName = document.workerId
+      ? (names.workers.get(document.workerId.toString())?.name ?? null)
+      : null;
+    return {
+      documentId: document._id.toString(),
+      requirementName: document.requirementName,
+      subcontractorName,
+      ownerName: workerName ?? subcontractorName,
+      expiryDate,
+      status: resolveEvidenceStatus({ status: "accepted", expiryDate }, now),
+      reminders: reminderStages.map((stage) => {
+        const date = addDays(expiryDate, -stage);
+        const stageRecords = records.filter((item) => item.stage === stage);
+        const state: ReminderSlotState = stageRecords.some((item) => item.status === "sent")
+          ? "sent"
+          : stageRecords.some((item) => item.status === "failed")
+            ? "failed"
+            : stageRecords.length || date >= today
+              ? "scheduled"
+              : "not_sent";
+        return { stage, date, state };
+      }),
+    };
+  });
+
+  const sent = new Map<string, { at: Date; stage: number; documentId: string }>();
+  for (const item of reminders) {
+    if (item.status !== "sent" || !item.sentAt) continue;
+    const key = `${item.documentId.toString()}:${item.expiryDate}:${item.stage}`;
+    const existing = sent.get(key);
+    if (!existing || item.sentAt < existing.at)
+      sent.set(key, { at: item.sentAt, stage: item.stage, documentId: item.documentId.toString() });
+  }
+  const byId = new Map(items.map((item) => [item.documentId, item]));
+  const history = [
+    ...[...sent.values()].flatMap((entry) => {
+      const item = byId.get(entry.documentId);
+      return item
+        ? [
+            {
+              kind: "reminder" as const,
+              stage: entry.stage,
+              requirementName: item.requirementName,
+              subcontractorName: item.subcontractorName,
+              at: entry.at.toISOString(),
+            },
+          ]
+        : [];
+    }),
+    ...items
+      .filter((item) => item.expiryDate < today)
+      .map((item) => ({
+        kind: "expired" as const,
+        stage: null,
+        requirementName: item.requirementName,
+        subcontractorName: item.subcontractorName,
+        at: new Date(`${item.expiryDate}T00:00:00Z`).toISOString(),
+      })),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, historyLimit);
+
+  return {
+    allowed: true as const,
+    today,
+    stats: {
+      dueSoon: items.filter((item) => item.expiryDate >= today && item.expiryDate <= dueLimit)
+        .length,
+      overdue: items.filter((item) => item.expiryDate < today).length,
+      upcoming: items.filter((item) => item.expiryDate >= today).length,
+      noExpiry: current.filter((document) => document.noExpiry).length,
+    },
+    items,
+    history,
+  };
 }
 
 export async function listReviewQueue(organizationId: string) {
@@ -557,7 +697,18 @@ export async function reviewEvidenceDocument(
           },
           { action: "rejected", actorId, reason: input.reason, note: input.note, at },
         );
-  if (updated) return { allowed: true as const, status: updated.status };
+  if (updated) {
+    await recordAuditEvent({
+      action: input.decision === "accepted" ? "document.accepted" : "document.rejected",
+      actorType: "user",
+      actorUserId: reviewerId,
+      organizationId: access.organizationId,
+      targetType: "document",
+      targetId: documentId,
+      occurredAt: at,
+    });
+    return { allowed: true as const, status: updated.status };
+  }
   if (await repository.findReviewableDocument(access.organizationId, documentId))
     return { allowed: false as const, reason: "already_decided" as const };
   return { allowed: false as const, reason: "not_found" as const };
@@ -608,6 +759,14 @@ export async function updateEvidenceDocumentMetadata(
     },
   );
   if (!updated) return { allowed: false as const, reason: "not_found" as const };
+  await recordAuditEvent({
+    action: "document.details_updated",
+    actorType: "user",
+    actorUserId: reviewerId,
+    organizationId: access.organizationId,
+    targetType: "document",
+    targetId: documentId,
+  });
   return { allowed: true as const };
 }
 
@@ -633,4 +792,420 @@ export async function openEvidencePreview(organizationId: string, documentId: st
   const file = await readPrivateDocument(access.organizationId, documentId);
   if (!file) return { allowed: false as const, reason: "not_found" as const };
   return { allowed: true as const, ...file, contentType: document.contentType };
+}
+
+export const evidenceStatusOrder: EvidenceStatus[] = [
+  "missing",
+  "requested",
+  "awaiting_review",
+  "accepted",
+  "rejected",
+  "expiring",
+  "expired",
+];
+
+export type DashboardActivityKind =
+  "request" | "upload" | "accepted" | "rejected" | "reminder" | "expired";
+export type AttentionKind = "expired" | "expiring" | "awaiting_review" | "missing";
+
+const activityWindowDays = 7;
+const recentActivityDays = 30;
+const listLimit = 6;
+const tradeLimit = 5;
+
+function joinNames(names: string[]) {
+  if (names.length <= 2) return names.join(" and ");
+  return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+}
+
+export async function getWorkspaceDashboard(organizationId: string, now = new Date()) {
+  const access = await authorizeCurrentTenantAccess(organizationId, "documents:read");
+  if (!access.allowed) return access;
+  const today = dublinDate(now);
+  const since = new Date(`${addDays(today, -recentActivityDays)}T00:00:00Z`);
+  const [{ records, subcontractors, workers, documents }, decisions, requests, reminders] =
+    await Promise.all([
+      loadEvidenceRows(access.organizationId, now),
+      repository.findDecisionsSince(access.organizationId, since),
+      repository.findRequestsSince(access.organizationId, since),
+      repository.findRemindersSentSince(access.organizationId, since),
+    ]);
+
+  const active = new Set(subcontractors.map((item) => item._id.toString()));
+  const rows = records.filter((row) => active.has(row.subcontractorId));
+  const statusCounts = Object.fromEntries(
+    evidenceStatusOrder.map((status) => [
+      status,
+      rows.filter((row) => row.status === status).length,
+    ]),
+  ) as Record<EvidenceStatus, number>;
+  const dueLimit = addDays(today, dueSoonDays);
+
+  const subcontractorNames = new Map<string, string>();
+  const workerNames = new Map<string, string>();
+  for (const row of records) {
+    subcontractorNames.set(row.subcontractorId, row.subcontractorName);
+    if (row.workerId && row.workerName) workerNames.set(row.workerId, row.workerName);
+  }
+  for (const item of subcontractors) subcontractorNames.set(item._id.toString(), item.name);
+  for (const item of workers) workerNames.set(item._id.toString(), item.name);
+  const subcontractorName = (id: unknown) =>
+    subcontractorNames.get(String(id)) ?? "Unknown subcontractor";
+
+  const decisionEvents = decisions.flatMap((document) =>
+    document.reviewHistory
+      .filter((event) => event.action === "accepted" || event.action === "rejected")
+      .filter((event) => event.at >= since)
+      .map((event) => ({
+        document,
+        action: event.action as "accepted" | "rejected",
+        at: event.at,
+      })),
+  );
+  const uploads = documents.filter(
+    (document) => document.uploadedAt && document.uploadedAt >= since,
+  );
+
+  const days = Array.from({ length: activityWindowDays }, (_, index) => {
+    const date = addDays(today, index - activityWindowDays + 1);
+    return {
+      date,
+      uploads: uploads.filter((item) => dublinDate(item.uploadedAt!) === date).length,
+      decisions: decisionEvents.filter((item) => dublinDate(item.at) === date).length,
+    };
+  });
+
+  const byDocument = new Map(documents.map((document) => [document._id.toString(), document]));
+  const reminderKeys = new Set<string>();
+  const activity = [
+    ...requests.map((request) => ({
+      kind: "request" as DashboardActivityKind,
+      subject: joinNames([...new Set(request.items.map((item) => item.requirementName))]),
+      actorName: null as string | null,
+      stage: null as number | null,
+      subcontractorName: subcontractorName(request.subcontractorId),
+      at: (request as { createdAt?: Date }).createdAt ?? since,
+    })),
+    ...uploads.map((document) => ({
+      kind: "upload" as DashboardActivityKind,
+      subject: document.requirementName,
+      actorName: document.workerId
+        ? (workerNames.get(document.workerId.toString()) ?? null)
+        : subcontractorName(document.subcontractorId),
+      stage: null,
+      subcontractorName: subcontractorName(document.subcontractorId),
+      at: document.uploadedAt!,
+    })),
+    ...decisionEvents.map((item) => ({
+      kind: item.action as DashboardActivityKind,
+      subject: item.document.requirementName,
+      actorName: null,
+      stage: null,
+      subcontractorName: subcontractorName(item.document.subcontractorId),
+      at: item.at,
+    })),
+    ...reminders.flatMap((reminder) => {
+      const document = byDocument.get(reminder.documentId.toString());
+      const key = `${reminder.documentId.toString()}:${reminder.stage}`;
+      if (!document || !reminder.sentAt || reminderKeys.has(key)) return [];
+      reminderKeys.add(key);
+      return [
+        {
+          kind: "reminder" as DashboardActivityKind,
+          subject: document.requirementName,
+          actorName: null,
+          stage: reminder.stage as number | null,
+          subcontractorName: subcontractorName(document.subcontractorId),
+          at: reminder.sentAt,
+        },
+      ];
+    }),
+    ...rows
+      .filter(
+        (row) =>
+          row.status === "expired" &&
+          row.expiryDate &&
+          row.expiryDate >= addDays(today, -recentActivityDays),
+      )
+      .map((row) => ({
+        kind: "expired" as DashboardActivityKind,
+        subject: row.requirementName,
+        actorName: null,
+        stage: null,
+        subcontractorName: row.subcontractorName,
+        at: new Date(`${row.expiryDate}T00:00:00Z`),
+      })),
+  ]
+    .sort((a, b) => b.at.getTime() - a.at.getTime())
+    .slice(0, listLimit)
+    .map((item) => ({ ...item, at: item.at.toISOString() }));
+
+  const attentionRow = (row: (typeof rows)[number], kind: AttentionKind, days: number | null) => ({
+    kind,
+    requirementName: row.requirementName,
+    subcontractorId: row.subcontractorId,
+    subcontractorName: row.subcontractorName,
+    workerId: row.workerId,
+    workerName: row.workerName,
+    documentId: row.documentId,
+    days,
+  });
+  const attention = [
+    ...rows
+      .filter((row) => row.status === "expired" && row.expiryDate)
+      .map((row) => attentionRow(row, "expired", -daysUntil(row.expiryDate!, today)))
+      .sort((a, b) => b.days! - a.days!),
+    ...rows
+      .filter((row) => row.status === "expiring" && row.expiryDate && row.expiryDate <= dueLimit)
+      .map((row) => attentionRow(row, "expiring", daysUntil(row.expiryDate!, today)))
+      .sort((a, b) => a.days! - b.days!),
+    ...rows
+      .filter((row) => row.status === "awaiting_review" && row.submittedAt)
+      .map((row) =>
+        attentionRow(
+          row,
+          "awaiting_review",
+          daysUntil(today, dublinDate(new Date(row.submittedAt!))),
+        ),
+      )
+      .sort((a, b) => b.days! - a.days!),
+    ...rows
+      .filter((row) => row.status === "missing")
+      .map((row) => attentionRow(row, "missing", null)),
+  ].slice(0, listLimit);
+
+  const trades = new Map<string, number>();
+  for (const row of rows)
+    if (row.status === "missing" || row.status === "requested")
+      trades.set(row.industry, (trades.get(row.industry) ?? 0) + 1);
+
+  return {
+    allowed: true as const,
+    today,
+    stats: {
+      subcontractors: subcontractors.length,
+      workers: workers.length,
+      outstanding: statusCounts.missing + statusCounts.requested,
+      awaitingReview: statusCounts.awaiting_review,
+      expiringSoon: rows.filter(
+        (row) => row.status === "expiring" && row.expiryDate && row.expiryDate <= dueLimit,
+      ).length,
+    },
+    flow: {
+      required: rows.length,
+      requested: rows.length - statusCounts.missing,
+      received: rows.filter((row) => row.documentId).length,
+      awaitingReview: statusCounts.awaiting_review,
+      accepted: statusCounts.accepted + statusCounts.expiring,
+      rejected: statusCounts.rejected,
+    },
+    statusCounts,
+    trades: [...trades]
+      .map(([industry, count]) => ({ industry, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, tradeLimit),
+    days,
+    activity,
+    attention,
+  };
+}
+
+export type NotificationKind =
+  | "upload"
+  | "accepted"
+  | "rejected"
+  | "request_opened"
+  | "request_submitted"
+  | "request_expired"
+  | "reminder"
+  | "expired";
+
+type NotificationTarget =
+  | { type: "document"; documentId: string }
+  | { type: "owner"; subcontractorId: string; workerId: string | null }
+  | { type: "requests" };
+
+const notificationDays = 30;
+const notificationLimit = 100;
+
+export async function listWorkspaceNotifications(organizationId: string, now = new Date()) {
+  const access = await authorizeCurrentTenantAccess(organizationId, "documents:read");
+  if (!access.allowed) return access;
+  const userId = await reviewerSession();
+  if (!userId) return { allowed: false as const, reason: "unauthenticated" as const };
+  const canManage = hasPermission(access.role, "documents:manage");
+  const today = dublinDate(now);
+  const since = new Date(`${addDays(today, -notificationDays)}T00:00:00Z`);
+  const [{ records, documents }, decisions, requests, reminders] = await Promise.all([
+    loadEvidenceRows(access.organizationId, now),
+    repository.findDecisionsSince(access.organizationId, since),
+    canManage
+      ? repository.findRequestEventsSince(access.organizationId, since, now)
+      : Promise.resolve([]),
+    repository.findUserRemindersSince(access.organizationId, userId, since),
+  ]);
+  const actorIds = [
+    ...new Set(
+      decisions.flatMap((document) =>
+        document.reviewHistory.map((event) => event.actorId?.toString()).filter(Boolean),
+      ),
+    ),
+  ] as string[];
+  const actors = new Map(
+    (actorIds.length ? await repository.findUserNames(actorIds) : []).map((user) => [
+      user._id.toString(),
+      user.name,
+    ]),
+  );
+
+  const subcontractorNames = new Map<string, string>();
+  const workerNames = new Map<string, string>();
+  for (const row of records) {
+    subcontractorNames.set(row.subcontractorId, row.subcontractorName);
+    if (row.workerId && row.workerName) workerNames.set(row.workerId, row.workerName);
+  }
+  const subcontractorName = (id: unknown) =>
+    subcontractorNames.get(String(id)) ?? "Unknown subcontractor";
+  const ownerName = (document: { subcontractorId: unknown; workerId?: unknown }) =>
+    (document.workerId ? workerNames.get(String(document.workerId)) : undefined) ??
+    subcontractorName(document.subcontractorId);
+  const byDocument = new Map(documents.map((document) => [document._id.toString(), document]));
+
+  const notifications: {
+    id: string;
+    kind: NotificationKind;
+    title: string;
+    detail: string;
+    subcontractorName: string;
+    at: Date;
+    needsAction: boolean;
+    target: NotificationTarget;
+  }[] = [];
+
+  for (const document of documents) {
+    if (!document.uploadedAt || document.uploadedAt < since) continue;
+    notifications.push({
+      id: `upload:${document._id.toString()}`,
+      kind: "upload",
+      title: `${document.requirementName} uploaded by ${ownerName(document)}`,
+      detail:
+        document.status === "awaiting_review"
+          ? "Waiting for a review decision"
+          : "A review decision has been recorded",
+      subcontractorName: subcontractorName(document.subcontractorId),
+      at: document.uploadedAt,
+      needsAction: document.status === "awaiting_review",
+      target: { type: "document", documentId: document._id.toString() },
+    });
+  }
+
+  for (const document of decisions) {
+    for (const event of document.reviewHistory) {
+      if ((event.action !== "accepted" && event.action !== "rejected") || event.at < since)
+        continue;
+      const actor =
+        event.actorId?.toString() === userId
+          ? "you"
+          : (actors.get(event.actorId?.toString() ?? "") ?? "a reviewer");
+      notifications.push({
+        id: `${event.action}:${document._id.toString()}:${event.at.getTime()}`,
+        kind: event.action,
+        title: `${document.requirementName} ${event.action}`,
+        detail:
+          event.action === "rejected" && event.reason
+            ? `Rejected by ${actor}: ${event.reason}`
+            : `${event.action === "accepted" ? "Accepted" : "Rejected"} by ${actor}`,
+        subcontractorName: subcontractorName(document.subcontractorId),
+        at: event.at,
+        needsAction: false,
+        target: { type: "document", documentId: document._id.toString() },
+      });
+    }
+  }
+
+  for (const request of requests) {
+    const names = joinNames([...new Set(request.items.map((item) => item.requirementName))]);
+    const company = subcontractorName(request.subcontractorId);
+    const id = request._id.toString();
+    if (request.viewedAt && request.viewedAt >= since)
+      notifications.push({
+        id: `request_opened:${id}`,
+        kind: "request_opened",
+        title: "Upload link opened",
+        detail: `${company} opened the request for ${names}`,
+        subcontractorName: company,
+        at: request.viewedAt,
+        needsAction: false,
+        target: { type: "requests" },
+      });
+    if (request.submittedAt && request.submittedAt >= since)
+      notifications.push({
+        id: `request_submitted:${id}`,
+        kind: "request_submitted",
+        title: "Requested documents submitted",
+        detail: `${company} uploaded everything requested: ${names}`,
+        subcontractorName: company,
+        at: request.submittedAt,
+        needsAction: false,
+        target: { type: "requests" },
+      });
+    if (
+      (request.status === "sent" || request.status === "viewed") &&
+      request.expiresAt >= since &&
+      request.expiresAt <= now
+    )
+      notifications.push({
+        id: `request_expired:${id}`,
+        kind: "request_expired",
+        title: "Upload link expired",
+        detail: `${company} did not finish uploading ${names}`,
+        subcontractorName: company,
+        at: request.expiresAt,
+        needsAction: true,
+        target: { type: "requests" },
+      });
+  }
+
+  for (const reminder of reminders) {
+    const document = byDocument.get(reminder.documentId.toString());
+    if (!document || !reminder.sentAt) continue;
+    notifications.push({
+      id: `reminder:${reminder.documentId.toString()}:${reminder.expiryDate}:${reminder.stage}`,
+      kind: "reminder",
+      title: reminder.stage
+        ? `Expires in ${reminder.stage} days: ${document.requirementName}`
+        : `Expires today: ${document.requirementName}`,
+      detail: `Expiry reminder emailed to you · ${ownerName(document)}`,
+      subcontractorName: subcontractorName(document.subcontractorId),
+      at: reminder.sentAt,
+      needsAction: false,
+      target: { type: "document", documentId: reminder.documentId.toString() },
+    });
+  }
+
+  for (const row of records) {
+    if (row.status !== "expired" || !row.expiryDate || !row.documentId) continue;
+    if (row.expiryDate < addDays(today, -notificationDays)) continue;
+    notifications.push({
+      id: `expired:${row.documentId}`,
+      kind: "expired",
+      title: `${row.requirementName} expired`,
+      detail: `A renewed document is needed from ${row.workerName ?? row.subcontractorName}`,
+      subcontractorName: row.subcontractorName,
+      at: new Date(`${row.expiryDate}T00:00:00Z`),
+      needsAction: true,
+      target: canManage
+        ? { type: "owner", subcontractorId: row.subcontractorId, workerId: row.workerId }
+        : { type: "document", documentId: row.documentId },
+    });
+  }
+
+  return {
+    allowed: true as const,
+    canManage,
+    notifications: notifications
+      .sort((a, b) => b.at.getTime() - a.at.getTime())
+      .slice(0, notificationLimit)
+      .map((item) => ({ ...item, at: item.at.toISOString() })),
+  };
 }

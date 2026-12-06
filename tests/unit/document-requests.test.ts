@@ -25,6 +25,15 @@ const { requireSession, authorizeCurrentTenantAccess, sendTransactionalEmail, re
     },
   }));
 
+vi.mock("@/backend/modules/audit/service", () => ({ recordAuditEvent: vi.fn() }));
+vi.mock("@/backend/modules/platform-settings/rules", () => ({
+  getUploadRules: async () => ({
+    allowedTypes: ["application/pdf", "image/jpeg", "image/png"],
+    maxFileSizeMb: 10,
+  }),
+  getReminderStages: async () => [60, 30, 15, 0],
+}));
+vi.mock("@/backend/database/mongoose", () => ({ connectDatabase: vi.fn() }));
 vi.mock("@/backend/auth/session", () => ({ requireSession }));
 vi.mock("@/backend/security/tenant-access", () => ({ authorizeCurrentTenantAccess }));
 vi.mock("@/backend/integrations/email/mailer", () => ({ sendTransactionalEmail }));
@@ -228,7 +237,7 @@ describe("document requests", () => {
     expect(message.text).toContain("Public liability insurance");
     expect(message.html).toContain("Greenfield Construction");
 
-    sendTransactionalEmail.mockRejectedValue(new Error("SMTP email is not configured."));
+    sendTransactionalEmail.mockRejectedValue(new Error("Resend email is not configured."));
     const unsent = await createDocumentRequest(organizationId, companyInput);
     expect(unsent).toMatchObject({ allowed: true, emailSent: false });
   });
