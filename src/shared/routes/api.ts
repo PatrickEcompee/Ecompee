@@ -24,6 +24,7 @@ export const apiRoutes = {
     settings: "/api/v1/admin/settings",
     uploadSettings: "/api/v1/admin/settings/uploads",
     reminderSettings: "/api/v1/admin/settings/reminders",
+    planPricing: "/api/v1/admin/settings/plans",
     auditLogs: (range: string) => withQuery("/api/v1/admin/audit-logs", { range }),
   },
   uploadLink: (token: string) => {
@@ -68,6 +69,9 @@ export const apiRoutes = {
       dashboard: () => `${base}/documents?view=dashboard`,
       notifications: () => `${base}/notifications`,
       trainingEnquiries: () => `${base}/training-enquiries`,
+      billing: () => `${base}/billing`,
+      billingCheckout: () => `${base}/billing/checkout`,
+      billingPortal: () => `${base}/billing/portal`,
       document: (id: string) => `${base}/documents/${segment(id)}`,
       documentReview: (id: string) => `${base}/documents/${segment(id)}/review`,
       documentPreview: (id: string) => `${base}/documents/${segment(id)}/preview`,

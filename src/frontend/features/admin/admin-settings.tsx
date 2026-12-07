@@ -7,12 +7,22 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ApiClientError } from "@/frontend/lib/api-client";
 import {
+  getPlanPricing,
   getPlatformSettings,
+  savePlanPricing,
   saveReminderSettings,
   saveUploadSettings,
+  type PlanPricing,
   type PlatformSettings,
 } from "@/frontend/services/platform-settings";
 import { adminSettingSections } from "@/shared/constants/admin-settings";
+import {
+  billingIntervals,
+  formatPrice,
+  type BillingInterval,
+  type PlanKey,
+} from "@/shared/constants/plans";
+import { planPricingInputSchema } from "@/shared/validations/billing";
 import { reminderStageLabels, reminderStageOptions } from "@/shared/constants/reminders";
 import {
   uploadSizeLimitsMb,
@@ -29,6 +39,7 @@ import {
   CalendarClock,
   CreditCard,
   LockKeyhole,
+  Pencil,
   Plug,
   UploadCloud,
 } from "lucide-react";
@@ -114,6 +125,24 @@ const toUploadDraft = (settings: PlatformSettings): UploadDraft => ({
   allowedTypes: [...settings.uploads.allowedTypes],
   maxFileSizeMb: String(settings.uploads.maxFileSizeMb),
 });
+type PriceDraft = Record<PlanKey, Record<BillingInterval, string>>;
+const toPriceDraft = (pricing: PlanPricing) =>
+  Object.fromEntries(
+    pricing.plans.map((plan) => [
+      plan.key,
+      Object.fromEntries(
+        billingIntervals.map((interval) => {
+          const cents = plan.prices[interval];
+          return [interval, cents === null ? "" : String(cents / 100)];
+        }),
+      ),
+    ]),
+  ) as PriceDraft;
+const planLimitItems = [
+  ["subcontractors", "Subcontractors"],
+  ["workers", "Workers"],
+  ["staff", "Staff"],
+] as const;
 function SectionTitle({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <>
@@ -127,7 +156,13 @@ function SectionTitle({ title, subtitle }: { title: string; subtitle: string }) 
 export function AdminSettings({ section = "general" }: { section?: string }) {
   const router = useRouter();
   const tab = adminSettingSections.find((item) => item.slug === section)?.label ?? "General";
-  const editable = tab === "Uploads" || tab === "Documents & reminders";
+  const plansTab = tab === "Plans & limits";
+  const settingsTab = tab === "Uploads" || tab === "Documents & reminders";
+  const editable = settingsTab || plansTab;
+  const [pricing, setPricing] = useState<PlanPricing | null>(null);
+  const [priceDraft, setPriceDraft] = useState<PriceDraft | null>(null);
+  const [pricingFailed, setPricingFailed] = useState(false);
+  const [editingPlan, setEditingPlan] = useState<PlanKey | null>(null);
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [uploadDraft, setUploadDraft] = useState<UploadDraft | null>(null);
@@ -136,7 +171,7 @@ export function AdminSettings({ section = "general" }: { section?: string }) {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!editable || settings) return;
+    if (!settingsTab || settings) return;
     let active = true;
     getPlatformSettings()
       .then((loaded) => {
@@ -151,7 +186,60 @@ export function AdminSettings({ section = "general" }: { section?: string }) {
     return () => {
       active = false;
     };
-  }, [editable, settings]);
+  }, [settingsTab, settings]);
+
+  useEffect(() => {
+    if (!plansTab || pricing) return;
+    let active = true;
+    getPlanPricing()
+      .then((loaded) => {
+        if (!active) return;
+        setPricing(loaded);
+        setPriceDraft(toPriceDraft(loaded));
+      })
+      .catch(() => {
+        if (active) setPricingFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [plansTab, pricing]);
+
+  function editPrices(plan: PlanKey | null) {
+    setFormError({ tab, message: "" });
+    if (pricing) setPriceDraft(toPriceDraft(pricing));
+    setEditingPlan(plan);
+  }
+
+  async function savePrices(plan: PlanKey) {
+    setFormError({ tab, message: "" });
+    const parsed = planPricingInputSchema.safeParse({
+      prices: billingIntervals
+        .filter((interval) => priceDraft?.[plan][interval].trim())
+        .map((interval) => ({ plan, interval, amount: Number(priceDraft?.[plan][interval]) })),
+    });
+    if (!parsed.success) {
+      setFormError({ tab, message: parsed.error.issues[0]?.message ?? "Check the prices." });
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await savePlanPricing(parsed.data);
+      setPricing(saved);
+      setPriceDraft(toPriceDraft(saved));
+      setEditingPlan(null);
+      if (saved.portalSynced) toast.success("Plan prices saved.");
+      else toast.warning("Prices saved, but the billing portal could not be updated. Save again.");
+    } catch (error) {
+      setFormError({
+        tab,
+        message:
+          error instanceof ApiClientError ? error.message : "Prices could not be saved. Try again.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
 
   function applySaved(saved: PlatformSettings) {
     setSettings(saved);
@@ -181,16 +269,18 @@ export function AdminSettings({ section = "general" }: { section?: string }) {
       setFormError({
         tab,
         message:
-          error instanceof ApiClientError ? error.message : "Settings could not be saved. Try again.",
+          error instanceof ApiClientError
+            ? error.message
+            : "Settings could not be saved. Try again.",
       });
     } finally {
       setSaving(false);
     }
   }
 
-  const canSave = editable && Boolean(settings) && !saving;
+  const canSave = settingsTab && Boolean(settings) && !saving;
   const loadNotice =
-    editable && !settings ? (
+    settingsTab && !settings ? (
       <p className="text-metadata mt-4 text-[var(--muted)]" role="status">
         {loadFailed ? "Settings could not be loaded. Refresh to try again." : "Loading settings…"}
       </p>
@@ -407,13 +497,173 @@ export function AdminSettings({ section = "general" }: { section?: string }) {
             <>
               <SectionTitle
                 title="Plans & limits"
-                subtitle="Configured plan names, prices, seats and subcontractor limits."
+                subtitle="Monthly and annual prices in euro for each plan. Plan limits are fixed."
               />
-              <EmptyState
-                className="mt-4"
-                title="No plan settings configured"
-                description="Plan configuration will appear here when platform settings are connected."
-              />
+              {!pricing && (
+                <p className="text-metadata mt-4 text-[var(--muted)]" role="status">
+                  {pricingFailed
+                    ? "Plans could not be loaded. Refresh to try again."
+                    : "Loading plans…"}
+                </p>
+              )}
+              <div className="mt-1 grid gap-4 xl:grid-cols-2">
+                {pricing?.plans.map((plan) => {
+                  const isEditing = editingPlan === plan.key;
+                  const { monthly, annual } = plan.prices;
+                  const hasPrice = monthly !== null || annual !== null;
+                  const saving12 =
+                    monthly !== null && annual !== null && annual < monthly * 12
+                      ? Math.round((1 - annual / (monthly * 12)) * 100)
+                      : 0;
+                  return (
+                    <form
+                      key={plan.key}
+                      aria-label={`${plan.name} plan`}
+                      className={`relative flex flex-col overflow-hidden rounded-2xl border bg-gradient-to-b from-white/[.05] to-white/[.01] p-5 shadow-[0_12px_24px_rgba(0,0,0,0.2)] transition-colors ${isEditing ? "border-[#70f000]/60" : "border-white/[.08] hover:border-[#70f000]/35"}`}
+                      noValidate
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        if (isEditing) void savePrices(plan.key);
+                      }}
+                    >
+                      <span
+                        aria-hidden
+                        className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-[#70f000] via-[#70f000]/40 to-transparent"
+                      />
+                      <div className="flex items-center justify-between gap-3">
+                        <h3 className="font-display text-[17px] font-semibold text-white">
+                          {plan.name}
+                        </h3>
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${hasPrice ? "bg-[#70f000]/10 text-[#70f000]" : "bg-amber-400/10 text-amber-400"}`}
+                        >
+                          {hasPrice ? "Active" : "Price needed"}
+                        </span>
+                      </div>
+
+                      {isEditing ? (
+                        <div className="mt-4 space-y-3">
+                          {billingIntervals.map((interval) => (
+                            <label key={interval} className="block">
+                              <span className={`${caption} mb-1.5`}>
+                                {interval === "monthly" ? "Monthly price" : "Annual price"}
+                              </span>
+                              <span className="relative block">
+                                <span
+                                  aria-hidden
+                                  className="absolute top-1/2 left-3.5 -translate-y-1/2 text-[14px] text-[var(--muted)]"
+                                >
+                                  €
+                                </span>
+                                <input
+                                  className={`${control} h-[41px] pr-3.5 pl-8 text-[14px] leading-5`}
+                                  type="number"
+                                  inputMode="decimal"
+                                  min={1}
+                                  step="0.01"
+                                  placeholder="0.00"
+                                  value={priceDraft?.[plan.key][interval] ?? ""}
+                                  disabled={saving}
+                                  onChange={(event) =>
+                                    setPriceDraft(
+                                      (current) =>
+                                        current && {
+                                          ...current,
+                                          [plan.key]: {
+                                            ...current[plan.key],
+                                            [interval]: event.target.value,
+                                          },
+                                        },
+                                    )
+                                  }
+                                />
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      ) : (
+                        <>
+                          <p className="mt-5 flex flex-wrap items-baseline gap-x-1.5">
+                            <span className="font-display text-[34px] leading-10 font-semibold tracking-[-1px] text-white">
+                              {monthly === null ? "—" : formatPrice(monthly)}
+                            </span>
+                            <span className="text-[12px] text-[var(--muted)]">/ month</span>
+                          </p>
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[.06] bg-white/[.03] px-3 py-2.5">
+                            <p className="text-[12px] text-[var(--muted)]">
+                              <span className="font-semibold text-white">
+                                {annual === null ? "—" : formatPrice(annual)}
+                              </span>{" "}
+                              / year
+                            </p>
+                            {saving12 > 0 && (
+                              <span className="rounded-full bg-[#70f000] px-2 py-0.5 text-[10px] font-semibold text-[#061626]">
+                                Save {saving12}%
+                              </span>
+                            )}
+                          </div>
+                        </>
+                      )}
+
+                      <dl className="mt-4">
+                        {planLimitItems.map(([key, label]) => (
+                          <div
+                            key={key}
+                            className="flex items-center justify-between border-b border-white/[.06] py-2.5 last:border-0"
+                          >
+                            <dt className="text-[14px] leading-5 text-[var(--muted)]">{label}</dt>
+                            <dd className="text-[15px] leading-5 font-semibold text-white">
+                              {plan.limits[key]}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+
+                      <div className="mt-auto flex gap-2 pt-4">
+                        {isEditing ? (
+                          <>
+                            <button
+                              key="save"
+                              type="submit"
+                              disabled={saving}
+                              className={`${primary} h-9 flex-1 ${saving ? "cursor-not-allowed opacity-50" : ""}`}
+                            >
+                              {saving ? "Saving…" : "Save price"}
+                            </button>
+                            <button
+                              key="cancel"
+                              type="button"
+                              disabled={saving}
+                              className={`${secondary} h-9`}
+                              onClick={() => editPrices(null)}
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            key="edit"
+                            type="button"
+                            disabled={!pricing.stripeReady || saving}
+                            className={`${hasPrice ? secondary : primary} h-9 flex-1 gap-1.5 disabled:cursor-not-allowed disabled:opacity-50`}
+                            onClick={() => editPrices(plan.key)}
+                          >
+                            <Pencil size={13} aria-hidden />
+                            {hasPrice ? "Edit price" : "Add price"}
+                          </button>
+                        )}
+                      </div>
+                    </form>
+                  );
+                })}
+              </div>
+              {pricing && (
+                <p className="text-metadata pt-2 text-[var(--muted)]">
+                  {pricing.stripeReady
+                    ? "A new price applies to new subscribers. Existing subscribers keep their current price."
+                    : "Stripe is not configured yet, so prices cannot be saved."}
+                </p>
+              )}
             </>
           )}
           {tab === "Security & authentication" && (
@@ -480,13 +730,13 @@ export function AdminSettings({ section = "general" }: { section?: string }) {
               {formError.message}
             </p>
           )}
-          {tab !== "Integrations" && (
+          {tab !== "Integrations" && !plansTab && (
             <div className={`${tab === "Uploads" ? "mt-3.5" : "mt-4"} flex gap-2`}>
               <button
                 type="button"
                 disabled={!canSave}
-                onClick={editable ? save : undefined}
-                title={editable ? undefined : "Settings service is unavailable"}
+                onClick={settingsTab ? save : undefined}
+                title={settingsTab ? undefined : "Settings service is unavailable"}
                 className={`${primary} ${canSave ? "" : "cursor-not-allowed opacity-50"}`}
               >
                 {saving ? "Saving…" : "Save changes"}

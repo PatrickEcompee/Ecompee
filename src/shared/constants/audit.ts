@@ -10,6 +10,7 @@ export const auditActions = {
   "training.enquiry_failed": { label: "Training enquiry not delivered", category: "Training" },
   "settings.uploads_updated": { label: "Upload settings changed", category: "Settings" },
   "settings.reminders_updated": { label: "Reminder settings changed", category: "Settings" },
+  "settings.plan_prices_updated": { label: "Plan prices changed", category: "Settings" },
 } as const;
 
 export type AuditAction = keyof typeof auditActions;

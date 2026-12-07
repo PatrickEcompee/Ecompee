@@ -417,8 +417,8 @@ export function WorkspaceScreen({
     content = <TeamOverview organizationId={organizationId} />;
   } else if (page === "team" || page === "users") {
     content = <WorkspaceUnavailable title="Team" />;
-  } else if (page === "billing" && role === "contractor") {
-    content = <WorkspaceBilling workspaceName={workspaceName} />;
+  } else if (page === "billing" && role === "contractor" && organizationId) {
+    content = <WorkspaceBilling organizationId={organizationId} workspaceName={workspaceName} />;
   } else if (page === "billing" || page === "subscriptions") {
     content = <WorkspaceUnavailable title="Billing" />;
   } else if (page === "profile") {

@@ -8,6 +8,8 @@ import type {
 import type { ReminderStage } from "@/shared/constants/reminders";
 import type { UploadRules } from "@/shared/constants/uploads";
 import { apiRoutes } from "@/shared/routes/api";
+import type { BillingInterval, PlanDefinition } from "@/shared/constants/plans";
+import type { PlanPricingInput } from "@/shared/validations/billing";
 import type {
   ReminderSettingsInput,
   UploadSettingsInput,
@@ -16,6 +18,11 @@ import type {
 export type PlatformSettings = {
   uploads: UploadRules;
   reminders: { stages: ReminderStage[] };
+};
+
+export type PlanPricing = {
+  stripeReady: boolean;
+  plans: (PlanDefinition & { prices: Record<BillingInterval, number | null> })[];
 };
 
 export type AuditLogRow = {
@@ -41,6 +48,17 @@ export function saveUploadSettings(input: UploadSettingsInput) {
 
 export function saveReminderSettings(input: ReminderSettingsInput) {
   return apiRequest<PlatformSettings>(apiRoutes.admin.reminderSettings, {
+    method: "PUT",
+    body: jsonBody(input),
+  });
+}
+
+export function getPlanPricing() {
+  return apiRequest<PlanPricing>(apiRoutes.admin.planPricing, { cache: "no-store" });
+}
+
+export function savePlanPricing(input: PlanPricingInput) {
+  return apiRequest<PlanPricing & { portalSynced: boolean }>(apiRoutes.admin.planPricing, {
     method: "PUT",
     body: jsonBody(input),
   });
