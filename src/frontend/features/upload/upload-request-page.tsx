@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -30,6 +37,7 @@ import {
   validateUploadDeclaration,
   type UploadRules,
 } from "@/shared/constants/uploads";
+import { pageRoutes } from "@/shared/routes/pages";
 import { cn } from "@/shared/utils/cn";
 
 type PageState =
@@ -55,6 +63,25 @@ const inactiveCopy = {
     text: "The upload service is not responding. Try again in a few minutes.",
   },
 } as const;
+
+const portalInactiveCopy: Record<keyof typeof inactiveCopy, { title: string; text: string }> = {
+  invalid: {
+    title: "This request was not found",
+    text: "Go back to your portal and choose a request from the list.",
+  },
+  expired: {
+    title: "This request has expired",
+    text: "Ask your contractor contact to send it again.",
+  },
+  revoked: {
+    title: "This request was cancelled",
+    text: "The contractor has cancelled this request.",
+  },
+  unavailable: {
+    title: "We can’t load this request right now",
+    text: "The upload service is not responding. Try again in a few minutes.",
+  },
+};
 
 function fileError(result: "unsupported_type" | "too_large" | "empty", rules: UploadRules) {
   if (result === "unsupported_type")
@@ -96,7 +123,7 @@ function canUpload(item: UploadLinkItem) {
   return item.status === "outstanding" || item.status === "rejected";
 }
 
-function RequestedItem({
+export function RequestedItem({
   item,
   ownerName,
   rules,
@@ -239,7 +266,13 @@ function RequestedItem({
   );
 }
 
-export function UploadRequestPage({ token }: { token: string }) {
+export function UploadRequestPage({
+  token = "",
+  portalRequestId,
+}: {
+  token?: string;
+  portalRequestId?: string;
+}) {
   const [state, setState] = useState<PageState>({ kind: "loading" });
   const [version, setVersion] = useState(0);
   const [files, setFiles] = useState<Record<string, File>>({});
@@ -249,7 +282,7 @@ export function UploadRequestPage({ token }: { token: string }) {
 
   useEffect(() => {
     let active = true;
-    getUploadLinkRequest(token)
+    getUploadLinkRequest(portalRequestId ? { portalRequestId } : { token })
       .then((result) => {
         if (!active) return;
         setState(
@@ -267,7 +300,7 @@ export function UploadRequestPage({ token }: { token: string }) {
     return () => {
       active = false;
     };
-  }, [token, version]);
+  }, [token, portalRequestId, version]);
 
   function without<T>(record: Record<string, T>, key: string) {
     const next = { ...record };
@@ -296,7 +329,11 @@ export function UploadRequestPage({ token }: { token: string }) {
     const failed: Record<string, string> = {};
     for (const [index, [itemId, file]] of queue.entries()) {
       try {
-        await uploadRequestedDocument(token, itemId, file);
+        await uploadRequestedDocument(
+          portalRequestId ? { portalRequestId } : { token },
+          itemId,
+          file,
+        );
         setFiles((current) => without(current, itemId));
       } catch (cause) {
         failed[itemId] =
@@ -312,36 +349,49 @@ export function UploadRequestPage({ token }: { token: string }) {
     setVersion((value) => value + 1);
   }
 
+  const frame = (content: ReactNode) =>
+    portalRequestId ? (
+      <main>
+        <div className="mx-auto w-full max-w-[1120px] px-4 pt-6 sm:px-5">
+          <Link href={pageRoutes.portal} className="text-muted! text-[13px]">
+            ← Back to portal
+          </Link>
+        </div>
+        {content}
+      </main>
+    ) : (
+      <MarketingLayout active="">{content}</MarketingLayout>
+    );
+
   if (state.kind !== "open") {
-    const copy = state.kind === "loading" ? null : inactiveCopy[state.kind];
-    return (
-      <MarketingLayout active="">
-        <section className={container} aria-busy={state.kind === "loading"}>
-          <p className={eyebrow}>Secure document upload</p>
-          <h1 className={heading}>{copy ? copy.title : "Checking your link"}</h1>
-          <p className={lead}>{copy ? copy.text : "This only takes a moment."}</p>
-          {copy ? (
-            <p className="text-muted flex items-center gap-1.5 pt-4 text-[12px] leading-4">
-              <CircleAlert size={14} aria-hidden="true" /> No files can be submitted from an
-              inactive link.
+    const texts = portalRequestId ? portalInactiveCopy : inactiveCopy;
+    const copy = state.kind === "loading" ? null : texts[state.kind];
+    return frame(
+      <section className={container} aria-busy={state.kind === "loading"}>
+        <p className={eyebrow}>Secure document upload</p>
+        <h1 className={heading}>{copy ? copy.title : "Checking your link"}</h1>
+        <p className={lead}>{copy ? copy.text : "This only takes a moment."}</p>
+        {copy ? (
+          <p className="text-muted flex items-center gap-1.5 pt-4 text-[12px] leading-4">
+            <CircleAlert size={14} aria-hidden="true" /> No files can be submitted from an inactive
+            link.
+          </p>
+        ) : (
+          <div className="mt-6 rounded-2xl border-[0.667px] border-white/[0.07] bg-[#0a1f33] shadow-[inset_0_1px_0_0_rgb(255_255_255/0.03)] drop-shadow-[0_12px_15px_rgb(0_0_0/0.16)]">
+            <p
+              role="status"
+              className="px-4 py-10 text-center text-[12px] leading-[18px] text-[#9bafbf]"
+            >
+              Loading requested documents…
             </p>
-          ) : (
-            <div className="mt-6 rounded-2xl border-[0.667px] border-white/[0.07] bg-[#0a1f33] shadow-[inset_0_1px_0_0_rgb(255_255_255/0.03)] drop-shadow-[0_12px_15px_rgb(0_0_0/0.16)]">
-              <p
-                role="status"
-                className="px-4 py-10 text-center text-[12px] leading-[18px] text-[#9bafbf]"
-              >
-                Loading requested documents…
-              </p>
-            </div>
-          )}
-          {copy && (
-            <Link href="/" className="text-accent! mt-6 inline-block text-[13px] font-semibold">
-              Return to ECOMPEE
-            </Link>
-          )}
-        </section>
-      </MarketingLayout>
+          </div>
+        )}
+        {copy && !portalRequestId && (
+          <Link href="/" className="text-accent! mt-6 inline-block text-[13px] font-semibold">
+            Return to ECOMPEE
+          </Link>
+        )}
+      </section>,
     );
   }
 
@@ -349,78 +399,78 @@ export function UploadRequestPage({ token }: { token: string }) {
   const chosen = Object.keys(files).length;
   const remaining = request.items.filter(canUpload).length;
 
-  return (
-    <MarketingLayout active="">
-      <section className={container}>
-        <p className={eyebrow}>Secure document upload</p>
-        <h1 className={heading}>Documents requested from {request.subcontractorName}</h1>
-        {request.message && <p className={lead}>{request.message}</p>}
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-[11px] leading-[16.5px] text-[#9bafbf]">
-          <span className="flex items-center gap-1.5">
-            <CalendarClock size={14} aria-hidden="true" /> Link expires{" "}
-            {formatDate(request.expiresAt)}
-          </span>
+  return frame(
+    <section className={container}>
+      <p className={eyebrow}>Secure document upload</p>
+      <h1 className={heading}>Documents requested from {request.subcontractorName}</h1>
+      {request.message && <p className={lead}>{request.message}</p>}
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-[11px] leading-[16.5px] text-[#9bafbf]">
+        <span className="flex items-center gap-1.5">
+          <CalendarClock size={14} aria-hidden="true" />{" "}
+          {portalRequestId ? "Request expires" : "Link expires"} {formatDate(request.expiresAt)}
+        </span>
+        {!portalRequestId && (
           <span className="flex items-center gap-1.5">
             <Lock size={14} aria-hidden="true" /> No ECOMPEE account needed
           </span>
-        </p>
-
-        <ul className="mt-6 space-y-3" aria-label="Requested documents">
-          {request.items.map((item) => (
-            <RequestedItem
-              key={item.id}
-              item={item}
-              ownerName={request.subcontractorName}
-              rules={request.uploadRules}
-              file={files[item.id]}
-              error={errors[item.id]}
-              busy={progress !== null}
-              onChoose={(file) => choose(item.id, file, request.uploadRules)}
-              onClear={() => setFiles((current) => without(current, item.id))}
-            />
-          ))}
-        </ul>
-
-        {remaining > 0 ? (
-          <button
-            type="button"
-            disabled={!chosen || progress !== null}
-            onClick={submit}
-            className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#70f000] px-4 py-3 text-[14px] leading-5 font-semibold text-[#061626] shadow-[0_0_0_1px_rgb(112_240_0/0.25)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {progress ? (
-              <>
-                <LoaderCircle size={16} aria-hidden="true" className="animate-spin" /> Uploading{" "}
-                {Math.min(progress.done + 1, progress.total)} of {progress.total}…
-              </>
-            ) : (
-              <>
-                <ArrowRight size={16} aria-hidden="true" />
-                {chosen
-                  ? `Submit ${chosen} ${chosen === 1 ? "document" : "documents"}`
-                  : "Add at least one document"}
-              </>
-            )}
-          </button>
-        ) : (
-          <p
-            role="status"
-            className="border-accent/20 bg-accent/[0.06] text-accent mt-5 flex min-h-12 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-center text-[13px] font-semibold sm:text-[14px]"
-          >
-            <CheckCircle2 size={16} aria-hidden="true" className="shrink-0" /> All documents
-            received. They are now awaiting review.
-          </p>
         )}
-        {submitted && remaining > 0 && (
-          <p role="status" className="text-accent pt-3 text-center text-[12px] leading-4">
-            Uploaded. Those documents are now awaiting review.
-          </p>
-        )}
-        <p className="pt-3 text-center text-[10px] leading-[16.25px] text-[#9bafbf]">
-          Files are shared only with the requesting company. Submitting does not mean the document
-          is accepted; a reviewer will decide.
+      </p>
+
+      <ul className="mt-6 space-y-3" aria-label="Requested documents">
+        {request.items.map((item) => (
+          <RequestedItem
+            key={item.id}
+            item={item}
+            ownerName={request.subcontractorName}
+            rules={request.uploadRules}
+            file={files[item.id]}
+            error={errors[item.id]}
+            busy={progress !== null}
+            onChoose={(file) => choose(item.id, file, request.uploadRules)}
+            onClear={() => setFiles((current) => without(current, item.id))}
+          />
+        ))}
+      </ul>
+
+      {remaining > 0 ? (
+        <button
+          type="button"
+          disabled={!chosen || progress !== null}
+          onClick={submit}
+          className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#70f000] px-4 py-3 text-[14px] leading-5 font-semibold text-[#061626] shadow-[0_0_0_1px_rgb(112_240_0/0.25)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {progress ? (
+            <>
+              <LoaderCircle size={16} aria-hidden="true" className="animate-spin" /> Uploading{" "}
+              {Math.min(progress.done + 1, progress.total)} of {progress.total}…
+            </>
+          ) : (
+            <>
+              <ArrowRight size={16} aria-hidden="true" />
+              {chosen
+                ? `Submit ${chosen} ${chosen === 1 ? "document" : "documents"}`
+                : "Add at least one document"}
+            </>
+          )}
+        </button>
+      ) : (
+        <p
+          role="status"
+          className="border-accent/20 bg-accent/[0.06] text-accent mt-5 flex min-h-12 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-center text-[13px] font-semibold sm:text-[14px]"
+        >
+          <CheckCircle2 size={16} aria-hidden="true" className="shrink-0" /> All documents received.
+          They are now awaiting review.
         </p>
-      </section>
-    </MarketingLayout>
+      )}
+      {submitted && remaining > 0 && (
+        <p role="status" className="text-accent pt-3 text-center text-[12px] leading-4">
+          Uploaded. Those documents are now awaiting review.
+        </p>
+      )}
+      <p className="pt-3 text-center text-[10px] leading-[16.25px] text-[#9bafbf]">
+        Files are shared only with the requesting company. Submitting does not mean the document is
+        accepted; a reviewer will decide.
+      </p>
+    </section>,
   );
 }

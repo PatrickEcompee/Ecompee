@@ -11,13 +11,19 @@ export const auditActions = {
   "settings.uploads_updated": { label: "Upload settings changed", category: "Settings" },
   "settings.reminders_updated": { label: "Reminder settings changed", category: "Settings" },
   "settings.plan_prices_updated": { label: "Plan prices changed", category: "Settings" },
+  "portal.invited": { label: "Portal invitation sent", category: "Portal" },
+  "portal.invite_accepted": { label: "Portal invitation accepted", category: "Portal" },
+  "portal.access_disabled": { label: "Portal access turned off", category: "Portal" },
+  "portal.access_enabled": { label: "Portal access turned on", category: "Portal" },
+  "portal.worker_shared": { label: "Worker shared by subcontractor", category: "Portal" },
+  "portal.worker_unshared": { label: "Worker sharing stopped", category: "Portal" },
 } as const;
 
 export type AuditAction = keyof typeof auditActions;
 
 export const auditActionNames = Object.keys(auditActions) as AuditAction[];
 
-export const auditCategories = ["Requests", "Uploads", "Reviews", "Training", "Settings"] as const;
+export const auditCategories = ["Requests", "Uploads", "Reviews", "Training", "Settings", "Portal"] as const;
 
 export type AuditCategory = (typeof auditCategories)[number];
 
@@ -26,6 +32,7 @@ export const auditTargetTypes = {
   document: "Document",
   training_enquiry: "Training enquiry",
   platform_settings: "Platform settings",
+  subcontractor: "Subcontractor",
 } as const;
 
 export type AuditTargetType = keyof typeof auditTargetTypes;

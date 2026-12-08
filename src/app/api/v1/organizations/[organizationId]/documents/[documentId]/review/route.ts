@@ -37,7 +37,11 @@ export async function POST(
     if (!result.allowed) {
       if (result.reason === "not_found") return apiError("NOT_FOUND", "Document not found.", 404);
       if (result.reason === "already_decided")
-        return apiError("CONFLICT", "This document already has a review decision.", 409);
+        return apiError(
+          "CONFLICT",
+          "This document is already reviewed. Please refresh the page.",
+          409,
+        );
       return tenantAccessErrorResponse(result)!;
     }
     return apiSuccess({ status: result.status });

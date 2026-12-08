@@ -27,14 +27,25 @@ export type UploadLinkRequest = {
 export type UploadLinkState =
   { state: "open"; request: UploadLinkRequest } | { state: "expired" | "revoked" };
 
-export async function getUploadLinkRequest(token: string) {
-  return apiRequest<UploadLinkState>(apiRoutes.uploadLink(token).request(), {
+type UploadTarget = { token: string } | { portalRequestId: string };
+
+const uploadRoutes = (target: UploadTarget) =>
+  "token" in target
+    ? apiRoutes.uploadLink(target.token)
+    : apiRoutes.portalRequest(target.portalRequestId);
+
+export async function getUploadLinkRequest(target: UploadTarget) {
+  return apiRequest<UploadLinkState>(uploadRoutes(target).request(), {
     cache: "no-store",
   });
 }
 
-export async function uploadRequestedDocument(token: string, itemId: string, file: File) {
-  const routes = apiRoutes.uploadLink(token);
+export async function uploadRequestedDocument(
+  target: UploadTarget,
+  itemId: string,
+  file: File,
+) {
+  const routes = uploadRoutes(target);
   const started = await apiRequest<{ documentId: string; uploadUrl: string }>(routes.documents(), {
     method: "POST",
     body: jsonBody({ itemId, fileName: file.name, contentType: file.type, size: file.size }),

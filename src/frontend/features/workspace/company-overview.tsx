@@ -226,7 +226,7 @@ function RequestFlow({ data }: { data: WorkspaceDashboard }) {
   );
 }
 
-function AcceptedRing({ data }: { data: WorkspaceDashboard }) {
+export function AcceptedRing({ data }: { data: Pick<WorkspaceDashboard, "flow"> }) {
   const { flow } = data;
   const accepted = percent(flow.accepted, flow.required);
   return (
@@ -292,7 +292,7 @@ function AcceptedRing({ data }: { data: WorkspaceDashboard }) {
   );
 }
 
-function StatusChart({ data }: { data: WorkspaceDashboard }) {
+export function StatusChart({ data }: { data: Pick<WorkspaceDashboard, "statusCounts"> }) {
   const rows = statusOrder.map((status) => ({
     status,
     label: evidenceStatusLabel[status],

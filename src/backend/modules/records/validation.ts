@@ -24,6 +24,15 @@ export const workerInputSchema = z.object({
 
 export const workerUpdateSchema = workerInputSchema.partial();
 
+export const portalWorkerInputSchema = workerInputSchema.pick({
+  name: true,
+  industry: true,
+  role: true,
+});
+export const portalWorkerUpdateSchema = portalWorkerInputSchema
+  .partial()
+  .extend({ shared: z.boolean().optional() });
+
 export const newIndustrySchema = z.object({ industry: industrySchema });
 export const customIndustryInputSchema = z.object({ name: text(80).min(2) });
 export const industryRenameSchema = customIndustryInputSchema;

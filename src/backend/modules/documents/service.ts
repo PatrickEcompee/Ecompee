@@ -14,8 +14,10 @@ import {
 } from "@/backend/integrations/storage/r2";
 import {
   findOpenUploadLinkRequest,
+  listSubcontractorRequests,
   recordRequestSubmission,
   resolveUploadLink,
+  type UploadSource,
 } from "@/backend/modules/requests/service";
 import { recordAuditEvent } from "@/backend/modules/audit/service";
 import { getReminderStages, getUploadRules } from "@/backend/modules/platform-settings/rules";
@@ -50,21 +52,68 @@ const signatureBytes = 8;
 
 export type UploadItemStatus = "outstanding" | "awaiting_review" | "accepted" | "rejected";
 
-export async function getUploadLinkRequest(token: string) {
-  const link = await resolveUploadLink(token);
+type ItemDocument = {
+  _id?: Types.ObjectId;
+  requestItemId: Types.ObjectId;
+  status: string;
+  fileName: string;
+  uploadedAt?: Date | null;
+  rejectionReason?: string | null;
+  expiryDate?: string | null;
+  noExpiry?: boolean | null;
+};
+
+function latestByItem(documents: ItemDocument[]) {
+  const latest = new Map<string, ItemDocument>();
+  for (const document of documents) {
+    const key = document.requestItemId.toString();
+    if (!latest.has(key)) latest.set(key, document);
+  }
+  return latest;
+}
+
+export async function listPortalRequests(organizationId: string, subcontractorId: string) {
+  const requests = await listSubcontractorRequests(organizationId, subcontractorId);
+  return Promise.all(
+    requests.map(async (request) => {
+      const latest = latestByItem(
+        await repository.findRequestItemDocuments(organizationId, request.id),
+      );
+      return {
+        id: request.id,
+        status: request.status,
+        sentAt: request.sentAt,
+        expiresAt: request.expiresAt,
+        items: request.items.map((item) => {
+          const document = latest.get(item.id);
+          return {
+            id: item.id,
+            documentId: document?._id ? String(document._id) : null,
+            requirementName: item.requirementName,
+            workerId: item.workerId,
+            workerName: item.workerName,
+            status: (document?.status ?? "outstanding") as UploadItemStatus,
+            rejectionReason:
+              document?.status === "rejected" ? document.rejectionReason || null : null,
+            expiryDate:
+              document?.status === "accepted" && !document.noExpiry
+                ? document.expiryDate || null
+                : null,
+          };
+        }),
+      };
+    }),
+  );
+}
+
+export async function getUploadLinkRequest(source: UploadSource) {
+  const link = await resolveUploadLink(source);
   if (!link.allowed) return link;
   const [documents, uploadRules] = await Promise.all([
     repository.findRequestItemDocuments(link.organizationId, link.request.id),
     getUploadRules(),
   ]);
-  const latest = new Map<
-    string,
-    { status: string; fileName: string; uploadedAt?: Date | null; rejectionReason?: string | null }
-  >();
-  for (const document of documents) {
-    const key = document.requestItemId.toString();
-    if (!latest.has(key)) latest.set(key, document);
-  }
+  const latest = latestByItem(documents);
   return {
     allowed: true as const,
     request: {
@@ -85,8 +134,8 @@ export async function getUploadLinkRequest(token: string) {
   };
 }
 
-export async function beginEvidenceUpload(token: string, input: BeginUploadInput) {
-  const link = await findOpenUploadLinkRequest(token);
+export async function beginEvidenceUpload(source: UploadSource, input: BeginUploadInput) {
+  const link = await findOpenUploadLinkRequest(source);
   if (!link.allowed) return link;
   const { request } = link;
   const item = (request.items as RequestItem[]).find(
@@ -132,8 +181,8 @@ export async function beginEvidenceUpload(token: string, input: BeginUploadInput
   };
 }
 
-export async function completeEvidenceUpload(token: string, documentId: string) {
-  const link = await findOpenUploadLinkRequest(token);
+export async function completeEvidenceUpload(source: UploadSource, documentId: string) {
+  const link = await findOpenUploadLinkRequest(source);
   if (!link.allowed) return link;
   if (!Types.ObjectId.isValid(documentId))
     return { allowed: false as const, reason: "not_found" as const };
@@ -165,7 +214,9 @@ export async function completeEvidenceUpload(token: string, documentId: string) 
   if (!uploaded) return { allowed: false as const, reason: "not_found" as const };
   await recordAuditEvent({
     action: "document.uploaded",
-    actorType: "upload_link",
+    ...(typeof source === "string"
+      ? { actorType: "upload_link" as const }
+      : { actorType: "user" as const, actorUserId: source.userId }),
     organizationId,
     targetType: "document",
     targetId: documentId,
@@ -553,18 +604,32 @@ export async function getEvidenceDocument(organizationId: string, documentId: st
   if (!access.allowed) return access;
   if (!Types.ObjectId.isValid(documentId))
     return { allowed: false as const, reason: "not_found" as const };
-  const document = await repository.findReviewableDocument(access.organizationId, documentId);
-  if (!document) return { allowed: false as const, reason: "not_found" as const };
+  const detail = await loadEvidenceDetail(access.organizationId, documentId);
+  if (!detail) return { allowed: false as const, reason: "not_found" as const };
+  return {
+    allowed: true as const,
+    canReview: access.role === "contractor_admin" || access.role === "contractor_reviewer",
+    ...detail,
+  };
+}
+
+export async function loadEvidenceDetail(
+  organizationId: string,
+  documentId: string,
+  portalViewer?: string,
+) {
+  const document = await repository.findReviewableDocument(organizationId, documentId);
+  if (!document) return null;
 
   const workerId = document.workerId?.toString() ?? null;
   const [[subcontractors, workers], related] = await Promise.all([
     repository.findOwnerNames(
-      access.organizationId,
+      organizationId,
       [document.subcontractorId.toString()],
       workerId ? [workerId] : [],
     ),
     repository.findDocumentHistory(
-      access.organizationId,
+      organizationId,
       document.subcontractorId.toString(),
       document.requirementId.toString(),
       workerId,
@@ -580,6 +645,11 @@ export async function getEvidenceDocument(organizationId: string, documentId: st
     (await repository.findUserNames([...actorIds])).map((user) => [user._id.toString(), user.name]),
   );
   const submitter = worker?.name ?? subcontractor?.name ?? "Subcontractor";
+  const actorName = (id: Types.ObjectId, byPortal?: boolean | null) => {
+    if (portalViewer && !byPortal) return portalViewer;
+    const name = users.get(id.toString()) ?? "Former team member";
+    return byPortal && !portalViewer ? `${name} (subcontractor)` : name;
+  };
 
   const history: HistoryEntry[] = [];
   for (const item of related) {
@@ -600,9 +670,9 @@ export async function getEvidenceDocument(organizationId: string, documentId: st
         ...base,
         action: event.action,
         at: event.at.toISOString(),
-        actorName: users.get(event.actorId.toString()) ?? "Former team member",
+        actorName: actorName(event.actorId, event.byPortal),
         reason: event.reason ?? "",
-        note: event.note ?? "",
+        note: portalViewer && !event.byPortal ? "" : (event.note ?? ""),
         expiryDate: event.expiryDate ?? "",
         noExpiry: Boolean(event.noExpiry),
       });
@@ -610,8 +680,6 @@ export async function getEvidenceDocument(organizationId: string, documentId: st
   history.sort((left, right) => right.at.localeCompare(left.at));
 
   return {
-    allowed: true as const,
-    canReview: access.role === "contractor_admin" || access.role === "contractor_reviewer",
     document: {
       id: document._id.toString(),
       requirementName: document.requirementName,
@@ -634,7 +702,7 @@ export async function getEvidenceDocument(organizationId: string, documentId: st
       noExpiry: Boolean(document.noExpiry),
       rejectionReason: document.rejectionReason ?? "",
       reviewerName: document.reviewedBy
-        ? (users.get(document.reviewedBy.toString()) ?? "Former team member")
+        ? actorName(document.reviewedBy, document.reviewedByPortal)
         : null,
       reviewedAt: document.reviewedAt?.toISOString() ?? null,
     },
@@ -659,12 +727,22 @@ export async function reviewEvidenceDocument(
   const reviewerId = await reviewerSession();
   if (!reviewerId) return { allowed: false as const, reason: "unauthenticated" as const };
 
+  return decideEvidenceDocument(access.organizationId, documentId, reviewerId, input);
+}
+
+export async function decideEvidenceDocument(
+  organizationId: string,
+  documentId: string,
+  reviewerId: string,
+  input: ReviewDecisionInput,
+  byPortal = false,
+) {
   const at = new Date();
   const actorId = new Types.ObjectId(reviewerId);
   const updated =
     input.decision === "accepted"
       ? await repository.recordReviewDecision(
-          access.organizationId,
+          organizationId,
           documentId,
           {
             status: "accepted",
@@ -675,11 +753,13 @@ export async function reviewEvidenceDocument(
             noExpiry: input.noExpiry,
             rejectionReason: "",
             reviewedBy: actorId,
+            reviewedByPortal: byPortal,
             reviewedAt: at,
           },
           {
             action: "accepted",
             actorId,
+            byPortal,
             note: input.note,
             expiryDate: input.noExpiry ? "" : input.expiryDate,
             noExpiry: input.noExpiry,
@@ -687,29 +767,30 @@ export async function reviewEvidenceDocument(
           },
         )
       : await repository.recordReviewDecision(
-          access.organizationId,
+          organizationId,
           documentId,
           {
             status: "rejected",
             rejectionReason: input.reason,
             reviewedBy: actorId,
+            reviewedByPortal: byPortal,
             reviewedAt: at,
           },
-          { action: "rejected", actorId, reason: input.reason, note: input.note, at },
+          { action: "rejected", actorId, byPortal, reason: input.reason, note: input.note, at },
         );
   if (updated) {
     await recordAuditEvent({
       action: input.decision === "accepted" ? "document.accepted" : "document.rejected",
       actorType: "user",
       actorUserId: reviewerId,
-      organizationId: access.organizationId,
+      organizationId: organizationId,
       targetType: "document",
       targetId: documentId,
       occurredAt: at,
     });
     return { allowed: true as const, status: updated.status };
   }
-  if (await repository.findReviewableDocument(access.organizationId, documentId))
+  if (await repository.findReviewableDocument(organizationId, documentId))
     return { allowed: false as const, reason: "already_decided" as const };
   return { allowed: false as const, reason: "not_found" as const };
 }
@@ -792,6 +873,25 @@ export async function openEvidencePreview(organizationId: string, documentId: st
   const file = await readPrivateDocument(access.organizationId, documentId);
   if (!file) return { allowed: false as const, reason: "not_found" as const };
   return { allowed: true as const, ...file, contentType: document.contentType };
+}
+
+export async function checkStoredPreview(organizationId: string, documentId: string) {
+  const document = await repository.findDownloadableDocument(organizationId, documentId);
+  if (!document) return null;
+  const file = await getPrivateDocumentDetails(organizationId, documentId);
+  return file ? { size: file.size, contentType: document.contentType } : null;
+}
+
+export async function openStoredPreview(organizationId: string, documentId: string) {
+  const document = await repository.findDownloadableDocument(organizationId, documentId);
+  if (!document) return null;
+  const file = await readPrivateDocument(organizationId, documentId);
+  return file ? { ...file, contentType: document.contentType } : null;
+}
+
+export async function createStoredDownloadUrl(organizationId: string, documentId: string) {
+  const document = await repository.findDownloadableDocument(organizationId, documentId);
+  return document ? createPrivateDownloadUrl(organizationId, documentId, document.fileName) : null;
 }
 
 export const evidenceStatusOrder: EvidenceStatus[] = [

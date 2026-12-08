@@ -40,11 +40,16 @@ export function WorkspaceProfile({
   userName?: string | null;
   userEmail?: string | null;
   workspaceName?: string;
-  role: "contractor" | "reviewer";
+  role: "contractor" | "reviewer" | "subcontractor";
   onNameChange?: (name: string) => void;
 }) {
   const name = userName || "Signed-in user";
-  const roleName = role === "contractor" ? "Company Admin" : "Staff Reviewer";
+  const isSubcontractor = role === "subcontractor";
+  const roleName = {
+    contractor: "Company Admin",
+    reviewer: "Staff Reviewer",
+    subcontractor: "Subcontractor",
+  }[role];
   return (
     <>
       <div className="workspace-page-heading">
@@ -71,25 +76,28 @@ export function WorkspaceProfile({
         initialName={name}
         initialEmail={userEmail}
         onNameChange={onNameChange}
+        showMfa={!isSubcontractor}
       />
-      <section className={`${panel} mt-4`}>
-        <div className="flex justify-between">
-          <h2 className="text-card-title font-semibold">Notifications</h2>
-          <Bell size={16} className="text-[var(--muted)]" />
-        </div>
-        <p className="text-body-small mt-2 text-[var(--muted)]">
-          Notification preferences are not connected.
-        </p>
-        <Toggle title="Review updates" description="When evidence is accepted or rejected." />
-        <Toggle
-          title="Expiry reminders"
-          description="60, 30 and 15 days before a dated document expires."
-        />
-        <Toggle
-          title="Weekly digest"
-          description="A weekly summary of upcoming expiries and outstanding reviews."
-        />
-      </section>
+      {!isSubcontractor && (
+        <section className={`${panel} mt-4`}>
+          <div className="flex justify-between">
+            <h2 className="text-card-title font-semibold">Notifications</h2>
+            <Bell size={16} className="text-[var(--muted)]" />
+          </div>
+          <p className="text-body-small mt-2 text-[var(--muted)]">
+            Notification preferences are not connected.
+          </p>
+          <Toggle title="Review updates" description="When evidence is accepted or rejected." />
+          <Toggle
+            title="Expiry reminders"
+            description="60, 30 and 15 days before a dated document expires."
+          />
+          <Toggle
+            title="Weekly digest"
+            description="A weekly summary of upcoming expiries and outstanding reviews."
+          />
+        </section>
+      )}
     </>
   );
 }

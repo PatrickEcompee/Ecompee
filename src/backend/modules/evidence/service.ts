@@ -2,7 +2,7 @@ import "server-only";
 
 import { Types } from "mongoose";
 import { requireSession } from "@/backend/auth/session";
-import { Worker } from "@/backend/modules/workers/model";
+import { sharedWorkers, Worker } from "@/backend/modules/workers/model";
 import { Subcontractor } from "@/backend/modules/subcontractors/model";
 import { RequirementTemplate } from "@/backend/modules/compliance/model";
 import { authorizeCurrentTenantAccess } from "@/backend/security/tenant-access";
@@ -46,7 +46,7 @@ export async function listEvidenceMetadata(
   const owner =
     ownerType === "company"
       ? await Subcontractor.findOne(ownerFilter).select("_id").lean().exec()
-      : await Worker.findOne(ownerFilter).select("_id").lean().exec();
+      : await Worker.findOne({ ...ownerFilter, ...sharedWorkers }).select("_id").lean().exec();
   if (!owner) return { allowed: false as const, reason: "not_found" as const };
   const filter =
     ownerType === "company"
@@ -82,6 +82,7 @@ export async function createEvidenceMetadata(organizationId: string, input: Evid
       organizationId: access.organizationId,
       subcontractorId,
       status: "active",
+      ...sharedWorkers,
     })
       .select("_id industry")
       .lean()

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { postAuth } from "@/frontend/services/auth";
+import { pageRoutes } from "@/shared/routes/pages";
 import { PasswordInput } from "@/frontend/components/ui/password-input";
 
 type InvitationResponse = {
@@ -12,20 +13,23 @@ type InvitationResponse = {
   error?: { message?: string };
 };
 
-export function AcceptInvitation() {
+export function AcceptInvitation({
+  token,
+  invitation: details,
+}: {
+  token: string;
+  invitation: { email: string; hasAccount: boolean; signedIn: boolean } | null;
+}) {
   const router = useRouter();
-  const [existing, setExisting] = useState(false);
+  const existing = Boolean(details?.hasAccount);
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const [accepted, setAccepted] = useState(false);
-  const [canOpenDashboard, setCanOpenDashboard] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     try {
-      const token = new URLSearchParams(window.location.search).get("token");
       const result = await postAuth<InvitationResponse>("accept-invitation", {
         token,
         name: existing ? "" : name,
@@ -37,12 +41,14 @@ export function AcceptInvitation() {
         return;
       }
 
-      setAccepted(true);
       toast.success(invitation.message ?? "Invitation accepted.");
-      window.history.replaceState(null, "", "/invite");
+      const open = (path: string) => {
+        router.replace(path);
+        router.refresh();
+      };
 
       if (invitation.sessionMatchesInvite) {
-        setCanOpenDashboard(true);
+        open(pageRoutes.workspace);
         return;
       }
 
@@ -57,24 +63,17 @@ export function AcceptInvitation() {
           challenge.mfaRequired ||
           challenge.enrollmentRequired
         ) {
-          toast.info(
-            "Invitation accepted. Sign in to complete account security and open your workspace.",
-          );
+          toast.info("Sign in to finish setting up your account.");
+          open(pageRoutes.login);
           return;
         }
         const signInResult = await signIn("credentials", {
           preAuthToken: challenge.challengeToken,
           redirect: false,
         });
-        if (signInResult?.ok && !signInResult.error) {
-          setCanOpenDashboard(true);
-        } else {
-          toast.info("Invitation accepted. Sign in to open your workspace.");
-        }
+        open(signInResult?.ok && !signInResult.error ? pageRoutes.workspace : pageRoutes.login);
       } catch {
-        toast.info("Invitation accepted. Sign in to open your workspace.");
-      } finally {
-        setPassword("");
+        open(pageRoutes.login);
       }
     } catch {
       toast.error("Unable to accept invitation. Please try again.");
@@ -83,80 +82,74 @@ export function AcceptInvitation() {
     }
   }
 
+  const field = "h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3";
+  const primary =
+    "text-button rounded-lg bg-[var(--accent)] px-4 py-3 text-center text-[#061626]! disabled:opacity-60";
+  const needsSignIn = existing && !details?.signedIn;
+
   return (
     <main className="flex min-h-[100svh] items-center justify-center px-5 py-12">
       <section className="grid w-full max-w-md gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-7">
-        <h1 className="text-page-title font-semibold">Accept invitation</h1>
-        {accepted ? (
-          <>
-            {canOpenDashboard ? (
-              <button
-                type="button"
-                onClick={() => {
-                  router.replace("/workspace");
-                  router.refresh();
-                }}
-                className="text-button rounded-lg bg-[var(--accent)] px-4 py-3 text-[#061626]"
-              >
-                Go to dashboard
-              </button>
-            ) : (
-              <Link href="/login" className="text-body text-[var(--accent)]">
-                Sign in to continue
-              </Link>
-            )}
-          </>
+        <h1 className="text-section-title">
+          {!details
+            ? "Invitation not valid"
+            : existing
+              ? "Accept invitation"
+              : "Create your account"}
+        </h1>
+        {!details ? (
+          <p className="text-body text-[var(--muted)]">
+            This link has expired or was already used. Ask for a new invitation.
+          </p>
         ) : (
           <>
-            <p className="text-body text-[var(--muted)]">
-              If you already have an account, sign in with the invited email first and reopen this
-              link. Otherwise, create your account below.
-            </p>
-            <form onSubmit={submit} className="grid gap-4">
-              <label className="text-body flex gap-2">
-                <input
-                  type="checkbox"
-                  checked={existing}
-                  onChange={(e) => setExisting(e.target.checked)}
-                />
-                I already have an account and am signed in
-              </label>
-              {!existing && (
-                <>
-                  <label className="text-body grid gap-1">
-                    Your name
-                    <input
-                      required
-                      minLength={2}
-                      maxLength={120}
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3"
-                    />
-                  </label>
-                  <label className="text-body grid gap-1">
-                    Password
-                    <PasswordInput
-                      required
-                      minLength={12}
-                      autoComplete="new-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3"
-                    />
-                  </label>
-                </>
-              )}
-              <button
-                disabled={busy}
-                className="text-button rounded-lg bg-[var(--accent)] px-4 py-3 text-[#061626] disabled:opacity-60"
-              >
-                {busy ? "Please wait…" : "Accept invitation"}
-              </button>
-            </form>
-            <Link href="/login" className="text-body text-[var(--accent)]">
-              Go to sign in
-            </Link>
+            <p className="text-body break-all text-[var(--muted)]">{details.email}</p>
+            {needsSignIn ? (
+              <>
+                <p className="text-body">
+                  You already have an account. Sign in, then open the invitation link again.
+                </p>
+                <Link href={pageRoutes.login} className={primary}>
+                  Sign in
+                </Link>
+              </>
+            ) : (
+              <form onSubmit={submit} className="grid gap-4">
+                {!existing && (
+                  <>
+                    <label className="text-body grid gap-1">
+                      Your name
+                      <input
+                        required
+                        minLength={2}
+                        maxLength={120}
+                        autoComplete="name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className={field}
+                      />
+                    </label>
+                    <label className="text-body grid gap-1">
+                      Password
+                      <PasswordInput
+                        required
+                        minLength={12}
+                        autoComplete="new-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className={field}
+                      />
+                      <span className="text-body-small text-[var(--muted)]">
+                        At least 12 characters.
+                      </span>
+                    </label>
+                  </>
+                )}
+                <button disabled={busy} className={primary}>
+                  {busy ? "Please wait…" : existing ? "Accept invitation" : "Create account"}
+                </button>
+              </form>
+            )}
           </>
         )}
       </section>

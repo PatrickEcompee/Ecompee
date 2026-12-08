@@ -18,7 +18,11 @@ import {
   listRequirementTemplates,
   type RequirementTemplate,
 } from "@/frontend/services/requirements";
-import { createDocumentRequest, type IssuedRequestLink } from "@/frontend/services/requests";
+import {
+  createDocumentRequest,
+  type IssuedRequestLink,
+  type NewDocumentRequest,
+} from "@/frontend/services/requests";
 import type {
   WorkspaceSubcontractor,
   WorkspaceWorker,
@@ -173,6 +177,8 @@ export function RequestDocumentsDialog({
   basePath,
   onCreated,
   target,
+  initialTemplates,
+  createRequest,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -180,6 +186,8 @@ export function RequestDocumentsDialog({
   basePath?: string;
   onCreated?: (issued: IssuedRequestLink) => void;
   target?: RequestTarget;
+  initialTemplates?: RequirementTemplate[];
+  createRequest?: (input: NewDocumentRequest) => Promise<IssuedRequestLink>;
 }) {
   const { state } = useWorkspaceState();
   const [step, setStep] = useState(0);
@@ -191,7 +199,9 @@ export function RequestDocumentsDialog({
   const initialWorkerIds = target?.ownerType === "worker" ? [target.worker.id] : [];
   const [subcontractorId, setSubcontractorId] = useState(initialSubcontractorId);
   const [workerIds, setWorkerIds] = useState<string[]>(initialWorkerIds);
-  const [templates, setTemplates] = useState<RequirementTemplate[] | null>(null);
+  const [templates, setTemplates] = useState<RequirementTemplate[] | null>(
+    initialTemplates ?? null,
+  );
   const [templatesError, setTemplatesError] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [customItems, setCustomItems] = useState<CustomItem[]>([]);
@@ -334,12 +344,15 @@ export function RequestDocumentsDialog({
           ...(item.workerId ? { workerId: item.workerId } : {}),
         })),
       ];
-      const result = await createDocumentRequest(organizationId, {
+      const input = {
         subcontractorId: subcontractor.id,
         items,
         message: message.trim(),
         expiresInDays,
-      });
+      };
+      const result = createRequest
+        ? await createRequest(input)
+        : await createDocumentRequest(organizationId, input);
       setIssued(result);
       setStep(3);
       onCreated?.(result);

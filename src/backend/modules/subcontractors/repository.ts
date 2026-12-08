@@ -2,7 +2,7 @@ import "server-only";
 
 import { Types } from "mongoose";
 import { Subcontractor } from "./model";
-import { Worker } from "@/backend/modules/workers/model";
+import { sharedWorkers, Worker } from "@/backend/modules/workers/model";
 export const findSubcontractors = async (
   organizationId: string,
   status: "active" | "archived",
@@ -11,6 +11,7 @@ export const findSubcontractors = async (
 ) => {
   const matchingWorkerIds = search
     ? await Worker.find({
+        ...sharedWorkers,
         organizationId,
         name: { $regex: escapedSearch, $options: "i" },
       })
@@ -40,7 +41,13 @@ export const findSubcontractors = async (
 
 export const countActiveWorkersBySubcontractor = (organizationId: string) =>
   Worker.aggregate([
-    { $match: { organizationId: new Types.ObjectId(organizationId), status: "active" } },
+    {
+      $match: {
+        organizationId: new Types.ObjectId(organizationId),
+        status: "active",
+        ...sharedWorkers,
+      },
+    },
     { $group: { _id: "$subcontractorId", count: { $sum: 1 } } },
   ]);
 

@@ -3,7 +3,7 @@ import "server-only";
 import { RequirementTemplate } from "@/backend/modules/compliance/model";
 import { Organization } from "@/backend/modules/organizations/models/organization";
 import { Subcontractor } from "@/backend/modules/subcontractors/model";
-import { Worker } from "@/backend/modules/workers/model";
+import { sharedWorkers, Worker } from "@/backend/modules/workers/model";
 import { DocumentRequest } from "./model";
 
 export const findActiveSubcontractor = (organizationId: string, subcontractorId: string) =>
@@ -17,7 +17,13 @@ export const findActiveWorkers = (
   subcontractorId: string,
   workerIds: string[],
 ) =>
-  Worker.find({ _id: { $in: workerIds }, organizationId, subcontractorId, status: "active" })
+  Worker.find({
+    _id: { $in: workerIds },
+    organizationId,
+    subcontractorId,
+    status: "active",
+    ...sharedWorkers,
+  })
     .select("_id name industry")
     .lean()
     .exec();
@@ -87,6 +93,19 @@ export const reissueDocumentRequestRecord = (
 
 export const findDocumentRequestByTokenHash = (tokenHash: string) =>
   DocumentRequest.findOne({ tokenHash }).lean().exec();
+
+export const findSubcontractorRequest = (
+  organizationId: string,
+  subcontractorId: string,
+  requestId: string,
+) => DocumentRequest.findOne({ _id: requestId, organizationId, subcontractorId }).lean().exec();
+
+export const findSubcontractorRequests = (organizationId: string, subcontractorId: string) =>
+  DocumentRequest.find({ organizationId, subcontractorId, status: { $ne: "revoked" } })
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .lean()
+    .exec();
 
 export const markDocumentRequestSubmitted = (organizationId: string, requestId: string) =>
   DocumentRequest.updateOne(

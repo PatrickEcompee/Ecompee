@@ -15,8 +15,14 @@ type WorkspaceStateContextValue = {
 
 const WorkspaceStateContext = createContext<WorkspaceStateContextValue | null>(null);
 
-export function WorkspaceStateProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(workspaceReducer, initialWorkspaceState);
+export function WorkspaceStateProvider({
+  children,
+  initialState = initialWorkspaceState,
+}: {
+  children: ReactNode;
+  initialState?: WorkspaceState;
+}) {
+  const [state, dispatch] = useReducer(workspaceReducer, initialState);
   return (
     <WorkspaceStateContext.Provider value={{ state, dispatch }}>
       {children}

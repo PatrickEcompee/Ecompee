@@ -125,9 +125,16 @@ export async function createDocumentRequest(organizationId: string, input: Docum
   if (!access.allowed) return access;
   const auth = await requireSession();
   if (!auth.authenticated) return { allowed: false as const, reason: "unauthenticated" as const };
+  return issueDocumentRequest(access.organizationId, auth.user.id, input);
+}
 
+export async function issueDocumentRequest(
+  organizationId: string,
+  userId: string,
+  input: DocumentRequestInput,
+) {
   const subcontractor = await repository.findActiveSubcontractor(
-    access.organizationId,
+    organizationId,
     input.subcontractorId,
   );
   if (!subcontractor) return { allowed: false as const, reason: "not_found" as const };
@@ -136,7 +143,7 @@ export async function createDocumentRequest(organizationId: string, input: Docum
     ...new Set(input.items.flatMap((item) => (item.workerId ? [item.workerId] : []))),
   ];
   const workers = workerIds.length
-    ? await repository.findActiveWorkers(access.organizationId, input.subcontractorId, workerIds)
+    ? await repository.findActiveWorkers(organizationId, input.subcontractorId, workerIds)
     : [];
   if (workers.length !== workerIds.length)
     return { allowed: false as const, reason: "not_found" as const };
@@ -145,7 +152,7 @@ export async function createDocumentRequest(organizationId: string, input: Docum
   const industries = [
     ...new Set([subcontractor.industry, ...workers.map((worker) => worker.industry)]),
   ];
-  const templates = await repository.findRequirementTemplates(access.organizationId, industries);
+  const templates = await repository.findRequirementTemplates(organizationId, industries);
   const requirementsByIndustry = new Map(
     templates.map((template) => [
       template.industry,
@@ -179,7 +186,7 @@ export async function createDocumentRequest(organizationId: string, input: Docum
 
   const link = issueUploadLink(input.expiresInDays);
   const created = await repository.createDocumentRequestRecord({
-    organizationId: new Types.ObjectId(access.organizationId),
+    organizationId: new Types.ObjectId(organizationId),
     subcontractorId: subcontractor._id,
     items,
     recipientEmail: input.recipientEmail ?? subcontractor.email,
@@ -187,15 +194,15 @@ export async function createDocumentRequest(organizationId: string, input: Docum
     status: "sent",
     tokenHash: link.tokenHash,
     expiresAt: link.expiresAt,
-    createdBy: auth.user.id,
-    updatedBy: auth.user.id,
+    createdBy: userId,
+    updatedBy: userId,
   });
   const record = created.toObject() as StoredRequest;
   await recordAuditEvent({
     action: "request.created",
     actorType: "user",
-    actorUserId: auth.user.id,
-    organizationId: access.organizationId,
+    actorUserId: userId,
+    organizationId: organizationId,
     targetType: "document_request",
     targetId: record._id,
   });
@@ -203,7 +210,7 @@ export async function createDocumentRequest(organizationId: string, input: Docum
     subcontractors: new Map([[subcontractor._id.toString(), subcontractor.name]]),
     workers: new Map(workers.map((worker) => [worker._id.toString(), worker.name])),
   };
-  const emailSent = await emailUploadLink(access.organizationId, record, names, link.uploadUrl);
+  const emailSent = await emailUploadLink(organizationId, record, names, link.uploadUrl);
   return {
     allowed: true as const,
     record: serialize(record, names),
@@ -300,13 +307,27 @@ export async function reissueDocumentRequestLink(organizationId: string, request
   };
 }
 
-export async function findOpenUploadLinkRequest(token: string) {
-  const tokenHash = hashActionToken(token);
-  if (!tokenHash) return { allowed: false as const, reason: "invalid" as const };
+export type PortalUploadSource = {
+  organizationId: string;
+  subcontractorId: string;
+  requestId: string;
+  userId: string;
+};
+
+export type UploadSource = string | PortalUploadSource;
+
+export async function findOpenUploadLinkRequest(source: UploadSource) {
+  const tokenHash = typeof source === "string" ? hashActionToken(source) : null;
+  if (typeof source === "string" && !tokenHash)
+    return { allowed: false as const, reason: "invalid" as const };
   await connectDatabase();
-  const request = (await repository.findDocumentRequestByTokenHash(
-    tokenHash,
-  )) as StoredRequest | null;
+  const request = (await (typeof source === "string"
+    ? repository.findDocumentRequestByTokenHash(tokenHash!)
+    : repository.findSubcontractorRequest(
+        source.organizationId,
+        source.subcontractorId,
+        source.requestId,
+      ))) as StoredRequest | null;
   if (!request) return { allowed: false as const, reason: "invalid" as const };
   const status = resolveRequestStatus(request);
   if (status === "revoked" || status === "expired")
@@ -318,8 +339,26 @@ export async function recordRequestSubmission(organizationId: string, requestId:
   await repository.markDocumentRequestSubmitted(organizationId, requestId);
 }
 
-export async function resolveUploadLink(token: string) {
-  const link = await findOpenUploadLinkRequest(token);
+export async function listSubcontractorRequests(
+  organizationId: string,
+  subcontractorId: string,
+) {
+  const requests = (await repository.findSubcontractorRequests(
+    organizationId,
+    subcontractorId,
+  )) as StoredRequest[];
+  const names = await loadNames(organizationId, requests);
+  return requests.map((request) => ({
+    id: request._id.toString(),
+    status: resolveRequestStatus(request),
+    sentAt: (request as { createdAt?: Date }).createdAt?.toISOString() ?? null,
+    expiresAt: request.expiresAt.toISOString(),
+    items: serializeItems(request, names.workers),
+  }));
+}
+
+export async function resolveUploadLink(source: UploadSource) {
+  const link = await findOpenUploadLinkRequest(source);
   if (!link.allowed) return link;
   const { request, status } = link;
   if (request.status === "sent") await repository.markDocumentRequestViewed(request._id.toString());

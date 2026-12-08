@@ -8,6 +8,7 @@ import { EmptyState } from "@/frontend/components/shared/empty-state";
 import type { WorkspaceSubcontractor } from "@/frontend/features/workspace/workspace-state";
 import { OwnerEvidenceList } from "@/frontend/features/workspace/documents-overview";
 import { RequestDocumentsDialog } from "@/frontend/features/workspace/request-documents-dialog";
+import { PortalAccessCard } from "@/frontend/features/workspace/portal-access-card";
 const panel = "rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5";
 export function SubcontractorDetail({
   sub,
@@ -168,6 +169,14 @@ export function SubcontractorDetail({
               <StatusBadge status={sub.status} />
             </p>
           </section>
+          {canManage && (
+            <PortalAccessCard
+              key={`${sub.id}:${sub.email}`}
+              organizationId={organizationId}
+              subcontractorId={sub.id}
+              className={panel}
+            />
+          )}
           <section className={panel}>
             <h2 className="text-card-title font-semibold">Notes</h2>
             {sub.notes ? (

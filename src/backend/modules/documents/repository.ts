@@ -6,7 +6,7 @@ import { OrganizationMembership } from "@/backend/modules/organizations/models/m
 import { DocumentRequest } from "@/backend/modules/requests/model";
 import { Subcontractor } from "@/backend/modules/subcontractors/model";
 import { User } from "@/backend/modules/users/models/user";
-import { Worker } from "@/backend/modules/workers/model";
+import { sharedWorkers, Worker } from "@/backend/modules/workers/model";
 import { EvidenceDocument } from "./model";
 
 const reviewableStatuses: ("awaiting_review" | "accepted" | "rejected")[] = [
@@ -60,7 +60,7 @@ export const findRequestItemDocuments = (organizationId: string, requestId: stri
     requestId,
     status: { $in: ["awaiting_review", "accepted", "rejected"] },
   })
-    .select("requestItemId status fileName uploadedAt rejectionReason")
+    .select("requestItemId status fileName uploadedAt rejectionReason expiryDate noExpiry")
     .sort({ uploadedAt: -1 })
     .lean()
     .exec();
@@ -145,7 +145,7 @@ export const findActiveOwners = (organizationId: string) =>
       .select("_id name industry")
       .lean()
       .exec(),
-    Worker.find({ organizationId, status: "active" })
+    Worker.find({ organizationId, status: "active", ...sharedWorkers })
       .select("_id name industry subcontractorId")
       .lean()
       .exec(),

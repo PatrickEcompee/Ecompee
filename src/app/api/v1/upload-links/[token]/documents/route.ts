@@ -2,6 +2,7 @@ import { beginEvidenceUpload } from "@/backend/modules/documents/service";
 import { beginUploadInputSchema } from "@/backend/modules/documents/validation";
 import { uploadLinkTokenSchema } from "@/backend/modules/requests/validation";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";
+import { beginUploadError } from "@/backend/modules/documents/upload-errors";
 
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const token = uploadLinkTokenSchema.safeParse((await params).token);
@@ -18,18 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   try {
     const result = await beginEvidenceUpload(token.data, parsed.data);
     if (!result.allowed) {
-      switch (result.reason) {
-        case "invalid":
-        case "revoked":
-        case "expired":
-          return apiError("NOT_FOUND", "This upload link is no longer valid.", 404);
-        case "requirement_not_requested":
-          return apiError("VALIDATION_ERROR", "This document is not part of the request.", 400);
-        case "upload_limit":
-          return apiError("RATE_LIMITED", "This request has reached its upload limit.", 429);
-        default:
-          return apiError("VALIDATION_ERROR", "Choose a PDF, JPG or PNG file up to 10 MB.", 400);
-      }
+      return beginUploadError(result.reason);
     }
     return apiSuccess(
       {

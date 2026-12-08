@@ -1,6 +1,7 @@
 import { completeEvidenceUpload } from "@/backend/modules/documents/service";
 import { uploadLinkTokenSchema } from "@/backend/modules/requests/validation";
 import { apiError, apiSuccess } from "@/backend/utils/api-response";
+import { completeUploadError } from "@/backend/modules/documents/upload-errors";
 
 export async function POST(
   _request: Request,
@@ -13,22 +14,7 @@ export async function POST(
   try {
     const result = await completeEvidenceUpload(parsedToken.data, documentId);
     if (!result.allowed) {
-      switch (result.reason) {
-        case "invalid":
-        case "revoked":
-        case "expired":
-          return apiError("NOT_FOUND", "This upload link is no longer valid.", 404);
-        case "upload_missing":
-          return apiError("VALIDATION_ERROR", "The file did not finish uploading. Try again.", 400);
-        case "invalid_file":
-          return apiError(
-            "VALIDATION_ERROR",
-            "The file does not match a supported PDF, JPG or PNG. Upload it again.",
-            400,
-          );
-        default:
-          return apiError("NOT_FOUND", "This upload could not be found.", 404);
-      }
+      return completeUploadError(result.reason);
     }
     return apiSuccess({ document: result.document });
   } catch {

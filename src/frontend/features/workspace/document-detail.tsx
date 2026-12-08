@@ -36,11 +36,15 @@ import {
   documentDownloadUrl,
   documentPreviewUrl,
   getEvidenceDocument,
+  getPortalEvidenceDocument,
   reviewEvidenceDocument,
+  reviewPortalEvidenceDocument,
   updateEvidenceDocumentMetadata,
   type DocumentHistoryEntry,
   type EvidenceDocumentDetail,
+  type ReviewDecision,
 } from "@/frontend/services/documents";
+import { apiRoutes } from "@/shared/routes/api";
 import { cn } from "@/shared/utils/cn";
 import { businessToday } from "@/shared/utils/dates";
 
@@ -105,14 +109,7 @@ function DetailItem({
   );
 }
 
-function FilePreview({
-  organizationId,
-  document,
-}: {
-  organizationId: string;
-  document: EvidenceDocumentDetail;
-}) {
-  const source = documentPreviewUrl(organizationId, document.id);
+function FilePreview({ source, document }: { source: string; document: EvidenceDocumentDetail }) {
   const [state, setState] = useState<"checking" | "ready" | "failed">("checking");
 
   useEffect(() => {
@@ -200,12 +197,14 @@ function historyDetail(entry: DocumentHistoryEntry) {
 function ReviewDialog({
   mode,
   organizationId,
+  portalId,
   document,
   onClose,
   onSaved,
 }: {
   mode: DialogMode | null;
   organizationId: string;
+  portalId?: string;
   document: EvidenceDocumentDetail;
   onClose: () => void;
   onSaved: () => void;
@@ -267,19 +266,23 @@ function ReviewDialog({
       expiryDate: noExpiry ? "" : expiryDate,
       noExpiry,
     };
+    const review = (decision: ReviewDecision) =>
+      portalId
+        ? reviewPortalEvidenceDocument(portalId, document.id, decision)
+        : reviewEvidenceDocument(organizationId, document.id, decision);
     try {
       if (mode === "edit") {
         await updateEvidenceDocumentMetadata(organizationId, document.id, { ...metadata, note });
         toast.success("Document details updated.");
       } else if (mode === "accept") {
-        await reviewEvidenceDocument(organizationId, document.id, {
+        await review({
           decision: "accepted",
           note,
           ...metadata,
         });
         toast.success("Document accepted.");
       } else {
-        await reviewEvidenceDocument(organizationId, document.id, {
+        await review({
           decision: "rejected",
           reason,
           note,
@@ -427,11 +430,13 @@ function ReviewDialog({
 
 export function DocumentDetail({
   organizationId,
+  portalId,
   basePath,
   documentId,
   canReview,
 }: {
   organizationId: string;
+  portalId?: string;
   basePath: string;
   documentId: string;
   canReview: boolean;
@@ -450,7 +455,10 @@ export function DocumentDetail({
 
   useEffect(() => {
     let active = true;
-    getEvidenceDocument(organizationId, documentId)
+    (portalId
+      ? getPortalEvidenceDocument(portalId, documentId)
+      : getEvidenceDocument(organizationId, documentId)
+    )
       .then((result) => {
         if (!active) return;
         setData(result);
@@ -465,11 +473,11 @@ export function DocumentDetail({
     return () => {
       active = false;
     };
-  }, [organizationId, documentId, version]);
+  }, [organizationId, portalId, documentId, version]);
 
   const back = (
     <Link
-      href={`${basePath}/documents`}
+      href={`${basePath}/${portalId ? "requests" : "documents"}`}
       className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-[11px] leading-[16.5px]"
     >
       <ArrowLeft size={14} aria-hidden="true" /> Back
@@ -532,7 +540,14 @@ export function DocumentDetail({
               </button>
             </>
           )}
-          <a href={documentDownloadUrl(organizationId, document.id)} className={secondaryButton}>
+          <a
+            href={
+              portalId
+                ? apiRoutes.portalDocument(portalId, document.id).download()
+                : documentDownloadUrl(organizationId, document.id)
+            }
+            className={secondaryButton}
+          >
             <Download size={16} aria-hidden="true" /> Download
           </a>
         </div>
@@ -558,7 +573,14 @@ export function DocumentDetail({
           <p className={cn(sectionText, "pb-3")}>
             Only authorised workspace users can open this evidence
           </p>
-          <FilePreview organizationId={organizationId} document={document} />
+          <FilePreview
+            source={
+              portalId
+                ? apiRoutes.portalDocument(portalId, document.id).preview()
+                : documentPreviewUrl(organizationId, document.id)
+            }
+            document={document}
+          />
           <div className="text-muted flex items-center justify-between gap-3 pt-3 text-[10px] leading-[15px]">
             <span className="flex min-w-0 items-center gap-1.5">
               <ShieldCheck size={14} aria-hidden="true" className="text-accent shrink-0" />
@@ -572,7 +594,7 @@ export function DocumentDetail({
           <section className={cn(documentPanel, "p-5")}>
             <div className="flex items-start justify-between gap-3 pb-3">
               <h2 className={sectionTitle}>Document details</h2>
-              {reviewer && document.status !== "rejected" && (
+              {reviewer && !portalId && document.status !== "rejected" && (
                 <button
                   type="button"
                   onClick={() => setDialog("edit")}
@@ -684,6 +706,7 @@ export function DocumentDetail({
           key={`${dialog}-${version}`}
           mode={dialog}
           organizationId={organizationId}
+          portalId={portalId}
           document={document}
           onClose={() => setDialog(null)}
           onSaved={() => {

@@ -42,3 +42,30 @@ export async function archiveSubcontractor(organizationId: string, id: string) {
     },
   );
 }
+
+export type PortalAccess = {
+  status: "none" | "invited" | "active" | "disabled";
+  email: string;
+  hasAccount: boolean;
+  inviteExpired: boolean;
+};
+
+export function getPortalAccess(organizationId: string, id: string) {
+  return apiRequest<{ portal: PortalAccess }>(
+    apiRoutes.organization(organizationId).subcontractorPortal(id),
+  );
+}
+
+export function invitePortalUser(organizationId: string, id: string) {
+  return apiRequest<{ invited: boolean }>(
+    apiRoutes.organization(organizationId).subcontractorPortal(id),
+    { method: "POST" },
+  );
+}
+
+export function setPortalAccessEnabled(organizationId: string, id: string, enabled: boolean) {
+  return apiRequest<{ enabled: boolean }>(
+    apiRoutes.organization(organizationId).subcontractorPortal(id),
+    { method: "PATCH", body: jsonBody({ enabled }) },
+  );
+}

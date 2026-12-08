@@ -5,6 +5,7 @@ import { AuthRateLimit } from "@/backend/auth/models/auth-rate-limit";
 import { PreAuthChallenge } from "@/backend/auth/models/pre-auth-challenge";
 import { OrganizationMembership } from "@/backend/modules/organizations/models/membership";
 import { User } from "@/backend/modules/users/models/user";
+import { hasActiveAccess } from "@/backend/modules/portal/repository";
 import {
   PASSWORD_FAILURE_LIMIT,
   PASSWORD_FAILURE_WINDOW_MS,
@@ -95,7 +96,8 @@ export const preAuthRepository = {
     const isPlatformSuperAdmin = user.platformRole === "platform_super_admin";
     const hasActiveMembership =
       isPlatformSuperAdmin ||
-      Boolean(await OrganizationMembership.exists({ userId: user._id, status: "active" }));
+      Boolean(await OrganizationMembership.exists({ userId: user._id, status: "active" })) ||
+      (await hasActiveAccess(user._id.toString()));
 
     return {
       id: user._id.toString(),
@@ -232,7 +234,8 @@ export const preAuthRepository = {
     const isPlatformSuperAdmin = user.platformRole === "platform_super_admin";
     const hasActiveMembership =
       isPlatformSuperAdmin ||
-      Boolean(await OrganizationMembership.exists({ userId: user._id, status: "active" }));
+      Boolean(await OrganizationMembership.exists({ userId: user._id, status: "active" })) ||
+      (await hasActiveAccess(user._id.toString()));
     return {
       challenge,
       account: {

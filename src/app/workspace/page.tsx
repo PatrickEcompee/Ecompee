@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentWorkspaceAccess } from "@/backend/auth/workspaces";
+import { listCurrentPortals } from "@/backend/modules/portal/service";
 import { pageRoutes } from "@/shared/routes/pages";
 
 export default async function WorkspaceEntryPage({
@@ -25,7 +26,10 @@ export default async function WorkspaceEntryPage({
   if (access.user.platformRole === "platform_super_admin") redirect(pageRoutes.admin);
   const { choose } = await searchParams;
   const firstWorkspace = access.workspaces.find(() => true);
-  if (access.workspaces.length === 1 && firstWorkspace && choose !== "1") {
+  const portalResult = await listCurrentPortals();
+  const hasPortal = portalResult.authenticated && portalResult.portals.length > 0;
+  if (hasPortal && access.workspaces.length === 0) redirect(pageRoutes.portal);
+  if (access.workspaces.length === 1 && firstWorkspace && !hasPortal && choose !== "1") {
     redirect(pageRoutes.workspaceForOrganization(firstWorkspace.id));
   }
 
@@ -69,6 +73,13 @@ export default async function WorkspaceEntryPage({
                   </Link>
                 </li>
               ))}
+              {hasPortal && (
+                <li>
+                  <Link href={pageRoutes.portal}>
+                    <span>Subcontractor portal</span>
+                  </Link>
+                </li>
+              )}
             </ul>
           </div>
         )}

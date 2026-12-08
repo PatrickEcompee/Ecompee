@@ -1,6 +1,7 @@
 import "server-only";
 import { authorizeCurrentTenantAccess } from "@/backend/security/tenant-access";
 import { requireSession } from "@/backend/auth/session";
+import { connectDatabase } from "@/backend/database/mongoose";
 import { Invitation } from "@/backend/modules/organizations/models/invitation";
 import { Organization } from "@/backend/modules/organizations/models/organization";
 import { OrganizationMembership } from "@/backend/modules/organizations/models/membership";
@@ -11,6 +12,8 @@ import { hashPassword } from "@/backend/security/passwords";
 import { createActionToken, hashActionToken } from "@/backend/auth/action-token";
 import { getServerEnv } from "@/config/env";
 import { isDuplicateKeyError } from "@/backend/modules/shared/record-utils";
+import { findOpenInvite } from "@/backend/modules/portal/repository";
+import { acceptPortalInvitation } from "@/backend/modules/portal/service";
 import { registrationSchema } from "@/shared/validations/auth";
 import { Types } from "mongoose";
 async function authorizeWorkspaceOwner(organizationId: string) {
@@ -181,6 +184,26 @@ export async function revokeTeamInvitation(organizationId: string, invitationId:
   return { allowed: true as const };
 }
 
+export async function getInvitationDetails(token: string) {
+  const tokenHash = hashActionToken(token);
+  if (!tokenHash) return null;
+  await connectDatabase();
+  const current = await requireSession();
+  const now = new Date();
+  const invitation =
+    (await Invitation.findOne({ tokenHash, expiresAt: { $gt: now } })
+      .select("email")
+      .lean()
+      .exec()) ?? (await findOpenInvite(tokenHash, now));
+  if (!invitation) return null;
+  const user = await User.findOne({ email: invitation.email }).select("_id").lean().exec();
+  return {
+    email: invitation.email,
+    hasAccount: Boolean(user),
+    signedIn: Boolean(user && current.authenticated && current.user.id === String(user._id)),
+  };
+}
+
 export async function acceptInvitation(
   token: string,
   name: string,
@@ -188,12 +211,19 @@ export async function acceptInvitation(
 ): Promise<{ email: string; sessionMatchesInvite: boolean } | false> {
   const tokenHash = hashActionToken(token);
   if (!tokenHash) return false;
+  await connectDatabase();
   const current = await requireSession();
   const invitation = await Invitation.findOne({ tokenHash, expiresAt: { $gt: new Date() } })
     .select("email organizationId role userId")
     .lean()
     .exec();
-  if (!invitation) return false;
+  if (!invitation)
+    return acceptPortalInvitation(
+      tokenHash,
+      name,
+      password,
+      current.authenticated ? current.user.id : null,
+    );
   const existing = await User.findOne({ email: invitation.email })
     .select("_id status platformRole")
     .lean()

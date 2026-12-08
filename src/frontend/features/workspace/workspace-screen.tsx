@@ -39,6 +39,7 @@ import {
   industryOptions as starterIndustryOptions,
   type IndustryOption,
 } from "@/shared/validations/industry";
+import { workerRoles } from "@/shared/constants/workers";
 import { listIndustries } from "@/frontend/services/industries";
 import {
   archiveSubcontractor,
@@ -63,7 +64,6 @@ type Props = {
   workspaceName?: string;
 };
 
-const workerRoles = ["Operative", "Supervisor", "Technician"];
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

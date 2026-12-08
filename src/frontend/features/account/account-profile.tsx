@@ -27,11 +27,13 @@ export function AccountProfile({
   initialName,
   initialEmail,
   onNameChange,
+  showMfa = true,
 }: {
   roleLabel: string;
   initialName?: string | null;
   initialEmail?: string | null;
   onNameChange?: (name: string) => void;
+  showMfa?: boolean;
 }) {
   const router = useRouter();
   const [profile, setProfile] = useState<UserProfile>({
@@ -228,9 +230,11 @@ export function AccountProfile({
             </button>
           </form>
         )}
-        <div className="mt-5 border-t border-[var(--border)] pt-5">
-          <MfaSettings />
-        </div>
+        {showMfa && (
+          <div className="mt-5 border-t border-[var(--border)] pt-5">
+            <MfaSettings />
+          </div>
+        )}
       </section>
     </div>
   );

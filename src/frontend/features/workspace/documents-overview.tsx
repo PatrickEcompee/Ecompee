@@ -101,7 +101,7 @@ export function formatDocumentDate(value: string | null) {
   });
 }
 
-function PillGroup<T extends string>({
+export function PillGroup<T extends string>({
   label,
   options,
   value,

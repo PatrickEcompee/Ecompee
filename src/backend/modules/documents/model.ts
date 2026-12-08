@@ -6,6 +6,7 @@ const reviewEventSchema = new Schema(
   {
     action: { type: String, enum: ["accepted", "rejected", "metadata_updated"], required: true },
     actorId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    byPortal: { type: Boolean, default: false },
     reason: { type: String, trim: true, maxlength: 500, default: "" },
     note: { type: String, trim: true, maxlength: 500, default: "" },
     expiryDate: { type: String, default: "" },
@@ -53,6 +54,7 @@ const evidenceDocumentSchema = new Schema(
     rejectionReason: { type: String, trim: true, maxlength: 500, default: "" },
     reviewedBy: { type: Schema.Types.ObjectId, ref: "User" },
     reviewedAt: { type: Date },
+    reviewedByPortal: { type: Boolean, default: false },
     reviewHistory: { type: [reviewEventSchema], default: [] },
   },
   { timestamps: true, versionKey: false },

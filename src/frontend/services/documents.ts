@@ -253,3 +253,22 @@ export type WorkspaceNotifications = {
 export async function listWorkspaceNotifications(organizationId: string) {
   return apiRequest<WorkspaceNotifications>(apiRoutes.organization(organizationId).notifications());
 }
+
+export async function getPortalEvidenceDocument(portalId: string, documentId: string) {
+  return apiRequest<{
+    document: EvidenceDocumentDetail;
+    history: DocumentHistoryEntry[];
+    canReview: boolean;
+  }>(apiRoutes.portalDocument(portalId, documentId).detail());
+}
+
+export async function reviewPortalEvidenceDocument(
+  portalId: string,
+  documentId: string,
+  decision: ReviewDecision,
+) {
+  return apiRequest<{ status: ReviewStatus }>(
+    apiRoutes.portalDocument(portalId, documentId).review(),
+    { method: "POST", body: jsonBody(decision) },
+  );
+}

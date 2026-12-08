@@ -36,7 +36,7 @@ import {
 } from "@/frontend/components/ui/dropdown-menu";
 import { getActiveWorkspaceNavHref } from "./workspace-navigation";
 
-type Role = "contractor" | "reviewer";
+type Role = "contractor" | "reviewer" | "subcontractor";
 const contractorNav = [
   { label: "Overview", href: "", icon: LayoutDashboard },
   { label: "Subcontractors", href: "subcontractors", icon: Building2 },
@@ -58,10 +58,16 @@ const reviewerNav = [
   { label: "Documents", href: "documents", icon: FileText },
   { label: "Review Queue", href: "documents/review", icon: ClipboardList },
 ];
+const subcontractorNav = [
+  { label: "Overview", href: "", icon: LayoutDashboard },
+  { label: "Documents", href: "requests", icon: FileText },
+  { label: "Workers", href: "workers", icon: HardHat },
+];
 const profileNav = [{ label: "My Profile", href: "profile", icon: Shield }];
 const roleNames: Record<Role, string> = {
   contractor: "Contractor Admin",
   reviewer: "Staff Reviewer",
+  subcontractor: "Subcontractor",
 };
 
 export function WorkspaceShell({
@@ -88,15 +94,20 @@ export function WorkspaceShell({
   const current = path?.join("/") ?? pathname.slice(rolePath.length).replace(/^\//, "");
   const name = userName || "Signed-in user";
   const tenant = workspaceName || "-";
-  const showProfile = role === "contractor" && isWorkspaceOwner;
+  const showProfile = role === "subcontractor" || (role === "contractor" && isWorkspaceOwner);
   const groups =
-    role === "reviewer"
-      ? [{ title: "WORKSPACE", items: reviewerNav }]
-      : [
-          { title: "WORKSPACE", items: contractorNav },
-          ...(isWorkspaceOwner ? [{ title: "ORGANISATION", items: organizationNav }] : []),
-          ...(showProfile ? [{ title: "ACCOUNT", items: profileNav }] : []),
-        ];
+    role === "subcontractor"
+      ? [
+          { title: "WORKSPACE", items: subcontractorNav },
+          { title: "ACCOUNT", items: profileNav },
+        ]
+      : role === "reviewer"
+        ? [{ title: "WORKSPACE", items: reviewerNav }]
+        : [
+            { title: "WORKSPACE", items: contractorNav },
+            ...(isWorkspaceOwner ? [{ title: "ORGANISATION", items: organizationNav }] : []),
+            ...(showProfile ? [{ title: "ACCOUNT", items: profileNav }] : []),
+          ];
   const activeHref = getActiveWorkspaceNavHref(
     current,
     groups.flatMap((group) => group.items.map((item) => item.href)),

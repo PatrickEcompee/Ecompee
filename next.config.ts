@@ -23,13 +23,16 @@ const nextConfig: NextConfig = {
     }
     return [
       { source: "/:path*", headers: securityHeaders },
-      {
-        source: "/api/v1/organizations/:organizationId/documents/:documentId/preview",
+      ...[
+        "/api/v1/organizations/:organizationId/documents/:documentId/preview",
+        "/api/v1/portal/access/:portalId/documents/:documentId/preview",
+      ].map((source) => ({
+        source,
         headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
         ],
-      },
+      })),
     ];
   },
 };

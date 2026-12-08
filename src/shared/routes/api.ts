@@ -27,6 +27,28 @@ export const apiRoutes = {
     planPricing: "/api/v1/admin/settings/plans",
     auditLogs: (range: string) => withQuery("/api/v1/admin/audit-logs", { range }),
   },
+  portalDocument: (portalId: string, documentId: string) => {
+    const base = `/api/v1/portal/access/${segment(portalId)}/documents/${segment(documentId)}`;
+    return {
+      detail: () => base,
+      review: () => `${base}/review`,
+      preview: () => `${base}/preview`,
+      download: () => `${base}/download`,
+    };
+  },
+  portalDocumentRequests: (portalId: string) =>
+    `/api/v1/portal/access/${segment(portalId)}/requests`,
+  portalWorkers: (portalId: string) => `/api/v1/portal/access/${segment(portalId)}/workers`,
+  portalWorker: (portalId: string, workerId: string) =>
+    `/api/v1/portal/access/${segment(portalId)}/workers/${segment(workerId)}`,
+  portalRequest: (requestId: string) => {
+    const base = `/api/v1/portal/requests/${segment(requestId)}`;
+    return {
+      request: () => base,
+      documents: () => `${base}/documents`,
+      completeDocument: (documentId: string) => `${base}/documents/${segment(documentId)}/complete`,
+    };
+  },
   uploadLink: (token: string) => {
     const base = `/api/v1/upload-links/${segment(token)}`;
     return {
@@ -41,6 +63,7 @@ export const apiRoutes = {
       subcontractors: (options?: { status?: "active" | "archived" }) =>
         withQuery(`${base}/subcontractors`, options),
       subcontractor: (id: string) => `${base}/subcontractors/${segment(id)}`,
+      subcontractorPortal: (id: string) => `${base}/subcontractors/${segment(id)}/portal`,
       workers: (options?: { status?: "active" | "archived" }) =>
         withQuery(`${base}/workers`, options),
       worker: (id: string) => `${base}/workers/${segment(id)}`,

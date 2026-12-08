@@ -3,7 +3,7 @@ import "server-only";
 import type { Types } from "mongoose";
 import { Organization } from "@/backend/modules/organizations/models/organization";
 import { Subcontractor } from "@/backend/modules/subcontractors/model";
-import { Worker } from "@/backend/modules/workers/model";
+import { sharedWorkers, Worker } from "@/backend/modules/workers/model";
 import { TrainingEnquiry } from "./model";
 
 export const findOrganizationName = (organizationId: string) =>
@@ -20,7 +20,13 @@ export const findActiveWorker = (
   subcontractorId: string,
   workerId: string,
 ) =>
-  Worker.findOne({ _id: workerId, organizationId, subcontractorId, status: "active" })
+  Worker.findOne({
+    _id: workerId,
+    organizationId,
+    subcontractorId,
+    status: "active",
+    ...sharedWorkers,
+  })
     .select("_id name")
     .lean()
     .exec();
